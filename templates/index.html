@@ -14,9 +14,19 @@
   <h2>Emergency Hotlines</h2>
   <ul class="hotlines">
     {% for name, number in hotlines %}
-      <li><span>{{ name }}</span><strong>{{ number }}</strong></li>
+      <li>
+        <span>{{ name }}</span>
+        <span class="hotline-number">
+          <strong>{{ number }}</strong>
+          {% if number != "0000-000-0000" %}
+            <a class="btn btn-call btn-sm" href="tel:{{ number|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">Call</a>
+          {% else %}
+            <span class="muted">Number not set</span>
+          {% endif %}
+        </span>
+      </li>
     {% endfor %}
   </ul>
-  <p class="muted">Life-threatening emergency? Call the hotline first, then file a report here.</p>
+  <p class="muted">On a phone, tap Call to open your dialer. For life-threatening emergencies, call first, then file a report here.</p>
 </section>
 {% endblock %}

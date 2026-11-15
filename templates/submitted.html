@@ -8,4 +8,7 @@
   <a class="btn btn-primary" href="{{ url_for('track') }}">Track my request</a>
   <a class="btn btn-outline" href="{{ url_for('index') }}">Home</a>
 </section>
+{% if request.args.get('draft') == 'report' %}
+<script>localStorage.removeItem('barangay-ers-report-draft');</script>
+{% endif %}
 {% endblock %}

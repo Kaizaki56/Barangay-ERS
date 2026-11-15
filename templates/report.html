@@ -2,12 +2,12 @@
 {% block title %}Report Emergency{% endblock %}
 {% block content %}
 <h1>🚨 Report an Emergency</h1>
-<form method="post" class="card form">
+<form method="post" class="card form" id="incident-form" enctype="multipart/form-data">
   <label>Your name *
     <input name="reporter_name" value="{{ form.get('reporter_name','') }}" required>
   </label>
   <label>Contact number *
-    <input name="contact" value="{{ form.get('contact','') }}" required>
+    <input name="contact" type="tel" inputmode="tel" autocomplete="tel" value="{{ form.get('contact','') }}" required>
   </label>
   <label>Type of incident *
     <select name="incident_type" required>
@@ -26,13 +26,20 @@
   <label>What happened?
     <textarea name="description" rows="4">{{ form.get('description','') }}</textarea>
   </label>
+  <label>Attach a photo (optional, up to 5 MB)
+    <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+  </label>
 
   <input type="hidden" name="latitude" id="latitude">
   <input type="hidden" name="longitude" id="longitude">
   <button type="button" class="btn btn-outline" id="geo-btn">📍 Share my location</button>
-  <span id="geo-status" class="muted"></span>
+  <span id="geo-status" class="muted" role="status" aria-live="polite"></span>
 
   <button class="btn btn-danger btn-lg" type="submit">Send Report</button>
+  <p class="muted" id="draft-status" role="status" aria-live="polite">
+    Your text details are saved as a draft on this device. Drafts are not sent until you submit while online.
+  </p>
+  <button class="btn btn-outline btn-sm" id="clear-draft" type="button">Clear saved draft</button>
 </form>
 
 <script>
@@ -44,7 +51,59 @@ document.getElementById('geo-btn').addEventListener('click', () => {
     document.getElementById('latitude').value = pos.coords.latitude;
     document.getElementById('longitude').value = pos.coords.longitude;
     status.textContent = '✔ Location attached';
-  }, () => { status.textContent = 'Could not get location.'; });
+    saveDraft();
+  }, error => {
+    status.textContent = error.code === error.PERMISSION_DENIED
+      ? 'Location permission was denied. You can still enter the address.'
+      : 'Could not get location. Check your device settings and try again.';
+  }, { enableHighAccuracy: true, timeout: 10000 });
+});
+
+const reportForm = document.getElementById('incident-form');
+const draftStatus = document.getElementById('draft-status');
+const draftKey = 'barangay-ers-report-draft';
+
+function saveDraft() {
+  const draft = {};
+  for (const field of reportForm.elements) {
+    if (field.name && field.type !== 'file' && field.type !== 'submit') {
+      draft[field.name] = field.value;
+    }
+  }
+  try {
+    localStorage.setItem(draftKey, JSON.stringify(draft));
+    draftStatus.textContent = 'Draft saved on this device. It is not sent until you submit while online.';
+  } catch {
+    draftStatus.textContent = 'Draft saving is unavailable in this browser.';
+  }
+}
+
+try {
+  const savedDraft = JSON.parse(localStorage.getItem(draftKey) || 'null');
+  if (savedDraft) {
+    for (const [name, value] of Object.entries(savedDraft)) {
+      const field = reportForm.elements.namedItem(name);
+      if (field && field.type !== 'file') field.value = value;
+    }
+    draftStatus.textContent = 'Saved draft restored from this device.';
+  }
+} catch {
+  draftStatus.textContent = 'Could not restore the saved draft.';
+}
+
+reportForm.addEventListener('input', saveDraft);
+reportForm.addEventListener('change', saveDraft);
+reportForm.addEventListener('submit', event => {
+  if (!navigator.onLine) {
+    event.preventDefault();
+    draftStatus.textContent = 'You are offline. Your draft is saved; reconnect and submit again.';
+  }
+});
+
+document.getElementById('clear-draft').addEventListener('click', () => {
+  localStorage.removeItem(draftKey);
+  reportForm.reset();
+  draftStatus.textContent = 'Saved draft cleared from this device.';
 });
 </script>
 {% endblock %}

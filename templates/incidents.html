@@ -2,26 +2,36 @@
 {% block title %}Incidents{% endblock %}
 {% block content %}
 <h1>Incidents</h1>
+<form class="card form inline search-form" method="get" action="{{ url_for('incidents') }}">
+  {% if current %}<input type="hidden" name="status" value="{{ current }}">{% endif %}
+  <label class="search-label">Search reports
+    <input type="search" name="q" value="{{ query }}" placeholder="Reference, type, purok, reporter, contact">
+  </label>
+  <button class="btn btn-primary" type="submit">Search</button>
+  {% if query %}<a class="btn btn-outline" href="{{ url_for('incidents', status=current) }}">Clear</a>{% endif %}
+</form>
 <p class="filters">
-  <a class="btn btn-sm {{ 'btn-primary' if not current else 'btn-outline' }}" href="{{ url_for('incidents') }}">All</a>
+  <a class="btn btn-sm {{ 'btn-primary' if not current else 'btn-outline' }}" href="{{ url_for('incidents', q=query) }}">All</a>
   {% for s in statuses %}
     <a class="btn btn-sm {{ 'btn-primary' if current == s else 'btn-outline' }}"
-       href="{{ url_for('incidents', status=s) }}">{{ s }}</a>
+       href="{{ url_for('incidents', status=s, q=query) }}">{{ s }}</a>
   {% endfor %}
 </p>
 <section class="card">
-  <table>
-    <tr><th>Ref</th><th>Type</th><th>Purok</th><th>Priority</th><th>Status</th><th>Filed</th></tr>
-    {% for r in rows %}
-    <tr>
-      <td><a href="{{ url_for('incident_detail', incident_id=r['id']) }}">{{ r['ref_code'] }}</a></td>
-      <td>{{ r['incident_type'] }}</td>
-      <td>{{ r['purok'] }}</td>
-      <td>{{ r['priority'] }}</td>
-      <td><span class="badge s-{{ r['status']|lower }}">{{ r['status'] }}</span></td>
-      <td>{{ r['created_at'] }}</td>
-    </tr>
-    {% else %}<tr><td colspan="6" class="muted">Nothing here.</td></tr>{% endfor %}
-  </table>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Ref</th><th>Type</th><th>Purok</th><th>Priority</th><th>Status</th><th>Filed</th></tr>
+      {% for r in rows %}
+      <tr>
+        <td><a href="{{ url_for('incident_detail', incident_id=r['id']) }}">{{ r['ref_code'] }}</a></td>
+        <td>{{ r['incident_type'] }}</td>
+        <td>{{ r['purok'] }}</td>
+        <td>{{ r['priority'] }}</td>
+        <td><span class="badge s-{{ r['status']|lower }}">{{ r['status'] }}</span></td>
+        <td>{{ r['created_at'] }}</td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="muted">No matching incidents.</td></tr>{% endfor %}
+    </table>
+  </div>
 </section>
 {% endblock %}

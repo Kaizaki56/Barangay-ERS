@@ -3,13 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10233f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>{% block title %}{{ barangay_name }}{% endblock %} · Emergency Response</title>
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/app-192.png') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icons/app.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}">🚨 {{ barangay_name }} <small>Emergency Response &amp; Assistance</small></a>
   <nav>
+    <a class="btn btn-call btn-sm" href="tel:911" aria-label="Call emergency number 911">Call 911</a>
     <a href="{{ url_for('report') }}">Report</a>
     <a href="{{ url_for('assistance') }}">Request Aid</a>
     <a href="{{ url_for('track') }}">Track</a>
@@ -19,6 +26,7 @@
     {% else %}
       <a href="{{ url_for('login') }}">Staff Login</a>
     {% endif %}
+    <button class="btn btn-outline btn-sm install-button" id="install-app" type="button" hidden>Install app</button>
   </nav>
 </header>
 
@@ -32,7 +40,30 @@
 </main>
 
 <footer class="footer">
-  {{ barangay_name }} · Emergency hotline: <strong>911</strong>
+  {{ barangay_name }} · Emergency hotline: <a href="tel:911"><strong>911 — tap to call</strong></a>
 </footer>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
+}
+
+let installPrompt;
+const installButton = document.getElementById("install-app");
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.hidden = false;
+});
+installButton.addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  installButton.hidden = true;
+});
+window.addEventListener("appinstalled", () => {
+  installButton.hidden = true;
+});
+</script>
 </body>
 </html>

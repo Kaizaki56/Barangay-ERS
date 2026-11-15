@@ -7,7 +7,7 @@
     <input name="resident_name" value="{{ form.get('resident_name','') }}" required>
   </label>
   <label>Contact number *
-    <input name="contact" value="{{ form.get('contact','') }}" required>
+    <input name="contact" type="tel" inputmode="tel" autocomplete="tel" value="{{ form.get('contact','') }}" required>
   </label>
   <label>Purok / Zone
     <select name="purok">

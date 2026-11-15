@@ -17,17 +17,20 @@ from functools import wraps
 
 from flask import (
     Flask, g, render_template, request, redirect, url_for,
-    session, flash, jsonify, abort,
+    session, flash, jsonify, abort, send_from_directory,
 )
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE = os.path.join(BASE_DIR, os.environ.get("DATABASE_PATH", "beras.db"))
+UPLOAD_DIR = os.environ.get("UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
 app.config["JSON_SORT_KEYS"] = False
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 # ---- Configuration you can edit ------------------------------------------
@@ -87,6 +90,7 @@ CREATE TABLE IF NOT EXISTS incidents (
     latitude REAL,
     longitude REAL,
     description TEXT,
+    image_filename TEXT,
     priority TEXT NOT NULL DEFAULT 'Medium',
     status TEXT NOT NULL DEFAULT 'Reported',
     assigned_to TEXT,
@@ -114,11 +118,17 @@ CREATE TABLE IF NOT EXISTS assistance_requests (
 def init_db():
     db = sqlite3.connect(DATABASE)
     db.executescript(SCHEMA)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(incidents)")}
+    if "image_filename" not in columns:
+        db.execute("ALTER TABLE incidents ADD COLUMN image_filename TEXT")
     row = db.execute("SELECT 1 FROM users WHERE username = 'admin'").fetchone()
     if not row:
+        admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
+        if not admin_password:
+            raise RuntimeError("ADMIN_PASSWORD must not be empty.")
         db.execute(
             "INSERT INTO users (username, password_hash, full_name, role) VALUES (?,?,?,?)",
-            ("admin", generate_password_hash("admin123"), "Barangay Administrator", "admin"),
+            ("admin", generate_password_hash(admin_password), "Barangay Administrator", "admin"),
         )
     db.commit()
     db.close()
@@ -168,6 +178,25 @@ def report():
             flash("Please fill in your name, contact number, and incident type.", "danger")
             return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form=f)
 
+        photo = request.files.get("photo")
+        photo_filename = None
+        if photo and photo.filename:
+            extension = os.path.splitext(secure_filename(photo.filename))[1].lower()
+            header = photo.stream.read(12)
+            photo.stream.seek(0)
+            valid_signatures = {
+                ".jpg": header.startswith(b"\xff\xd8\xff"),
+                ".jpeg": header.startswith(b"\xff\xd8\xff"),
+                ".png": header.startswith(b"\x89PNG\r\n\x1a\n"),
+                ".webp": header.startswith(b"RIFF") and header[8:12] == b"WEBP",
+            }
+            if not valid_signatures.get(extension, False):
+                flash("Attach a valid JPG, PNG, or WebP image (maximum 5 MB).", "danger")
+                return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form=f)
+            os.makedirs(UPLOAD_DIR, exist_ok=True)
+            photo_filename = f"{secrets.token_hex(16)}{extension}"
+            photo.save(os.path.join(UPLOAD_DIR, photo_filename))
+
         def to_float(v):
             try:
                 return float(v)
@@ -179,16 +208,16 @@ def report():
         db.execute(
             """INSERT INTO incidents
                (ref_code, reporter_name, contact, incident_type, purok, address,
-                latitude, longitude, description, priority, status, created_at, updated_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                latitude, longitude, description, image_filename, priority, status, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (ref, name, contact, itype, f.get("purok"), f.get("address", "").strip(),
              to_float(f.get("latitude")), to_float(f.get("longitude")),
-             f.get("description", "").strip(),
+             f.get("description", "").strip(), photo_filename,
              "High" if itype in ("Fire", "Medical Emergency") else "Medium",
              "Reported", now(), now()),
         )
         db.commit()
-        return redirect(url_for("submitted", ref=ref))
+        return redirect(url_for("submitted", ref=ref, draft="report"))
     return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form={})
 
 
@@ -290,13 +319,26 @@ def dashboard():
 @login_required
 def incidents():
     status = request.args.get("status", "")
+    query = request.args.get("q", "").strip()[:100]
     db = get_db()
+    conditions, params = [], []
     if status in INCIDENT_STATUSES:
-        rows = db.execute(
-            "SELECT * FROM incidents WHERE status = ? ORDER BY id DESC", (status,)).fetchall()
-    else:
-        rows = db.execute("SELECT * FROM incidents ORDER BY id DESC").fetchall()
-    return render_template("incidents.html", rows=rows, statuses=INCIDENT_STATUSES, current=status)
+        conditions.append("status = ?")
+        params.append(status)
+    if query:
+        conditions.append(
+            "(ref_code LIKE ? OR incident_type LIKE ? OR purok LIKE ? "
+            "OR reporter_name LIKE ? OR contact LIKE ? OR description LIKE ?)"
+        )
+        params.extend([f"%{query}%"] * 6)
+    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
+    rows = db.execute(
+        f"SELECT * FROM incidents{where} ORDER BY id DESC", params
+    ).fetchall()
+    return render_template(
+        "incidents.html", rows=rows, statuses=INCIDENT_STATUSES,
+        current=status, query=query,
+    )
 
 
 @app.route("/admin/incidents/<int:incident_id>", methods=["GET", "POST"])
@@ -321,6 +363,18 @@ def incident_detail(incident_id):
         return redirect(url_for("incident_detail", incident_id=incident_id))
     return render_template("incident_detail.html", r=row,
                            statuses=INCIDENT_STATUSES, priorities=PRIORITIES)
+
+
+@app.route("/admin/incidents/<ref_code>/photo")
+@login_required
+def incident_photo(ref_code):
+    row = get_db().execute(
+        "SELECT image_filename FROM incidents WHERE ref_code = ?",
+        (ref_code.upper(),),
+    ).fetchone()
+    if not row or not row["image_filename"]:
+        abort(404)
+    return send_from_directory(UPLOAD_DIR, row["image_filename"])
 
 
 @app.route("/admin/assistance")
@@ -352,6 +406,11 @@ def api_health():
     return jsonify({"status": "ok", "service": "barangay-ers", "barangay": BARANGAY_NAME})
 
 
+@app.route("/sw.js")
+def service_worker():
+    return send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
+
+
 @app.route("/api/incidents")
 @login_required
 def api_incidents():
@@ -381,6 +440,7 @@ def api_assistance():
     return jsonify([dict(r) for r in rows])
 
 
+init_db()
+
 if __name__ == "__main__":
-    init_db()
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=False)

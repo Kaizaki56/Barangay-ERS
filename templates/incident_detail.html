@@ -8,12 +8,17 @@
   <section class="card">
     <h2>Report details</h2>
     <p><strong>Type:</strong> {{ r['incident_type'] }}</p>
-    <p><strong>Reporter:</strong> {{ r['reporter_name'] }} ({{ r['contact'] }})</p>
+    <p><strong>Reporter:</strong> {{ r['reporter_name'] }} · <a href="tel:{{ r['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">{{ r['contact'] }} — call</a></p>
     <p><strong>Location:</strong> {{ r['purok'] }}{% if r['address'] %} · {{ r['address'] }}{% endif %}</p>
     {% if r['latitude'] and r['longitude'] %}
       <p><a target="_blank" rel="noopener"
          href="https://www.openstreetmap.org/?mlat={{ r['latitude'] }}&mlon={{ r['longitude'] }}#map=18/{{ r['latitude'] }}/{{ r['longitude'] }}">
          📍 View on map</a></p>
+    {% endif %}
+    {% if r['image_filename'] %}
+      <a href="{{ url_for('incident_photo', ref_code=r['ref_code']) }}" target="_blank" rel="noopener">
+        <img class="incident-photo" src="{{ url_for('incident_photo', ref_code=r['ref_code']) }}" alt="Photo attached to this incident">
+      </a>
     {% endif %}
     <p><strong>Description:</strong><br>{{ r['description'] or '—' }}</p>
     <p class="muted">Filed {{ r['created_at'] }} · Updated {{ r['updated_at'] }}</p>
