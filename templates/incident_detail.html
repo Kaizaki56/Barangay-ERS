@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ r['ref_code'] }}{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('incidents') }}">← Back to incidents</a></p>
-<h1>{{ r['ref_code'] }} <span class="badge s-{{ r['status']|lower }}">{{ r['status'] }}</span></h1>
+<p><a class="back-link" href="{{ url_for('incidents') }}"><span aria-hidden="true">←</span> All incidents</a></p>
+<header class="page-heading heading-with-action incident-heading">
+  <div><p class="eyebrow">INCIDENT REPORT</p><h1>{{ r['ref_code'] }}</h1><p>{{ r['incident_type'] }} <span class="detail-separator">·</span> Filed {{ r['created_at'] }}</p></div>
+  <span class="badge badge-large s-{{ r['status']|lower }}">{{ r['status'] }}</span>
+</header>
 
 <div class="grid-2">
   <section class="card">
-    <h2>Report details</h2>
+    <div class="card-heading"><div><p class="eyebrow">RESIDENT SUBMISSION</p><h2>Report details</h2></div></div>
     <p><strong>Type:</strong> {{ r['incident_type'] }}</p>
-    <p><strong>Reporter:</strong> {{ r['reporter_name'] }} · <a href="tel:{{ r['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">{{ r['contact'] }} — call</a></p>
+    <p><strong>Reporter:</strong> {{ r['reporter_name'] }}<br><a class="phone-link" href="tel:{{ r['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">☎ {{ r['contact'] }} · call resident</a></p>
     <p><strong>Location:</strong> {{ r['purok'] }}{% if r['address'] %} · {{ r['address'] }}{% endif %}</p>
     {% if r['latitude'] and r['longitude'] %}
       <p><a target="_blank" rel="noopener"
@@ -20,13 +23,13 @@
         <img class="incident-photo" src="{{ url_for('incident_photo', ref_code=r['ref_code']) }}" alt="Photo attached to this incident">
       </a>
     {% endif %}
-    <p><strong>Description:</strong><br>{{ r['description'] or '—' }}</p>
-    <p class="muted">Filed {{ r['created_at'] }} · Updated {{ r['updated_at'] }}</p>
+    <div class="report-description"><strong>Description</strong><p>{{ r['description'] or 'No description provided.' }}</p></div>
+    <p class="muted">Last updated {{ r['updated_at'] }}</p>
   </section>
 
   <section class="card">
-    <h2>Update</h2>
-    <form method="post" class="form">
+    <div class="card-heading"><div><p class="eyebrow">STAFF ACTION</p><h2>Update incident</h2></div></div>
+    <form method="post" class="form staff-update-form">
       <label>Status
         <select name="status">
           {% for s in statuses %}<option {{ 'selected' if r['status']==s }}>{{ s }}</option>{% endfor %}

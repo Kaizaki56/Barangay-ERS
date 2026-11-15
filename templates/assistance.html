@@ -1,8 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Request Assistance{% endblock %}
 {% block content %}
-<h1>🤝 Request Assistance</h1>
-<form method="post" class="card form">
+<header class="page-heading">
+  <p class="eyebrow">COMMUNITY SUPPORT</p>
+  <h1>Request assistance</h1>
+  <p>Tell us what support you need. The barangay team can review your request and follow up using your contact number.</p>
+</header>
+<div class="form-layout">
+<form method="post" class="card form form-card">
   <label>Full name *
     <input name="resident_name" value="{{ form.get('resident_name','') }}" required>
   </label>
@@ -28,4 +33,20 @@
   </label>
   <button class="btn btn-primary btn-lg" type="submit">Submit Request</button>
 </form>
+<aside class="side-stack">
+  <section class="side-card">
+    <span class="side-icon side-icon-blue" aria-hidden="true">+</span>
+    <p class="eyebrow">REQUESTING SUPPORT</p>
+    <h2>What happens next?</h2>
+    <p>Save the reference code shown after submission. You can use it to check your request status later.</p>
+    <a class="text-link" href="{{ url_for('track') }}">Track a request <span aria-hidden="true">→</span></a>
+  </section>
+  <section class="side-card emergency-side">
+    <p class="eyebrow">NEED URGENT HELP?</p>
+    <h2>Call emergency services.</h2>
+    <p>For immediate danger or a life-threatening emergency, call before submitting a request online.</p>
+    <a class="btn btn-call" href="tel:911">Call 911</a>
+  </section>
+</aside>
+</div>
 {% endblock %}

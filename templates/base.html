@@ -13,24 +13,36 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="topbar">
-  <a class="brand" href="{{ url_for('index') }}">🚨 {{ barangay_name }} <small>Emergency Response &amp; Assistance</small></a>
-  <nav>
-    <a class="btn btn-call btn-sm" href="tel:911" aria-label="Call emergency number 911">Call 911</a>
-    <a href="{{ url_for('report') }}">Report</a>
-    <a href="{{ url_for('assistance') }}">Request Aid</a>
-    <a href="{{ url_for('track') }}">Track</a>
-    {% if current_user %}
-      <a href="{{ url_for('dashboard') }}">Dashboard</a>
-      <a href="{{ url_for('logout') }}">Logout ({{ current_user }})</a>
-    {% else %}
-      <a href="{{ url_for('login') }}">Staff Login</a>
-    {% endif %}
-    <button class="btn btn-outline btn-sm install-button" id="install-app" type="button" hidden>Install app</button>
-  </nav>
+  <div class="topbar-inner">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-mark"><img src="{{ url_for('static', filename='icons/app.svg') }}" alt=""></span>
+      <span class="brand-copy"><strong>{{ barangay_name }}</strong><small>Emergency response &amp; assistance</small></span>
+    </a>
+    <button class="menu-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">
+      <span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Menu</span>
+    </button>
+    <nav class="main-nav" id="main-nav" aria-label="Main navigation">
+      <a class="{{ 'is-active' if request.endpoint == 'report' else '' }}" href="{{ url_for('report') }}">Report</a>
+      <a class="{{ 'is-active' if request.endpoint == 'assistance' else '' }}" href="{{ url_for('assistance') }}">Request aid</a>
+      <a class="{{ 'is-active' if request.endpoint == 'track' else '' }}" href="{{ url_for('track') }}">Track</a>
+      {% if current_user %}
+        <a class="{{ 'is-active' if request.endpoint in ['dashboard', 'incidents', 'incident_detail', 'incident_photo', 'assistance_list'] else '' }}" href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('logout') }}">Sign out</a>
+      {% else %}
+        <a class="{{ 'is-active' if request.endpoint == 'login' else '' }}" href="{{ url_for('login') }}">Staff login</a>
+      {% endif %}
+      <button class="btn btn-outline btn-sm install-button" id="install-app" type="button" hidden>Install app</button>
+      <a class="btn btn-call btn-sm nav-emergency" href="tel:911" aria-label="Call emergency number 911">
+        <span aria-hidden="true">☎</span> Call 911
+      </a>
+    </nav>
+  </div>
 </header>
 
-<main class="container">
+<main class="container" id="main-content">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in messages %}
       <div class="flash {{ cat }}">{{ msg }}</div>
@@ -40,12 +52,37 @@
 </main>
 
 <footer class="footer">
-  {{ barangay_name }} · Emergency hotline: <a href="tel:911"><strong>911 — tap to call</strong></a>
+  <div class="footer-inner">
+    <div>
+      <strong>{{ barangay_name }}</strong>
+      <p>Emergency response &amp; community assistance</p>
+    </div>
+    <a class="footer-emergency" href="tel:911"><span aria-hidden="true">☎</span><span><small>For life-threatening emergencies</small><strong>Call 911</strong></span></a>
+    <p class="footer-note">This website supports reporting and requests. It does not replace emergency services.</p>
+  </div>
 </footer>
 <script>
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(error => {
+      console.error("Service worker registration failed:", error);
+    });
+  });
 }
+
+const menuToggle = document.getElementById("nav-toggle");
+const mainNav = document.getElementById("main-nav");
+menuToggle.addEventListener("click", () => {
+  const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
+  menuToggle.setAttribute("aria-expanded", String(!isOpen));
+  mainNav.classList.toggle("is-open", !isOpen);
+});
+mainNav.addEventListener("click", event => {
+  if (event.target.closest("a")) {
+    menuToggle.setAttribute("aria-expanded", "false");
+    mainNav.classList.remove("is-open");
+  }
+});
 
 let installPrompt;
 const installButton = document.getElementById("install-app");

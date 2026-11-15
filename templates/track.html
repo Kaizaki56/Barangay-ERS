@@ -1,24 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Track{% endblock %}
 {% block content %}
-<h1>🔎 Track a Request</h1>
-<form method="post" class="card form inline">
-  <input name="ref" placeholder="e.g. INC-261102-AB12" required>
-  <button class="btn btn-primary" type="submit">Check status</button>
+<header class="page-heading">
+  <p class="eyebrow">REQUEST UPDATES</p>
+  <h1>Track your request</h1>
+  <p>Enter the reference code you received after submitting an emergency report or assistance request.</p>
+</header>
+<form method="post" class="card form inline track-form">
+  <label class="track-input">Reference code
+    <input name="ref" placeholder="e.g. INC-261102-AB12" autocomplete="off" required>
+  </label>
+  <button class="btn btn-primary btn-lg" type="submit">Check status <span aria-hidden="true">→</span></button>
 </form>
 
 {% if record %}
-<section class="card">
-  <h2>{{ record['ref_code'] }}
+<section class="card track-result">
+  <div class="track-result-heading">
+    <div><p class="eyebrow">REQUEST FOUND</p><h2>{{ record['ref_code'] }}</h2></div>
     <span class="badge s-{{ record['status']|lower }}">{{ record['status'] }}</span>
-  </h2>
+  </div>
   {% if kind == 'incident' %}
-    <p><strong>{{ record['incident_type'] }}</strong> · {{ record['purok'] }}</p>
+    <p><strong>{{ record['incident_type'] }}</strong><span class="detail-separator">·</span>{{ record['purok'] }}</p>
   {% else %}
-    <p><strong>{{ record['assistance_type'] }}</strong> · {{ record['purok'] }}</p>
+    <p><strong>{{ record['assistance_type'] }}</strong><span class="detail-separator">·</span>{{ record['purok'] }}</p>
   {% endif %}
   <p class="muted">Filed {{ record['created_at'] }} · Last update {{ record['updated_at'] }}</p>
-  {% if record['admin_notes'] %}<p><strong>Note from barangay:</strong> {{ record['admin_notes'] }}</p>{% endif %}
+  {% if record['admin_notes'] %}<div class="staff-note"><strong>Note from the barangay</strong><p>{{ record['admin_notes'] }}</p></div>{% endif %}
 </section>
 {% endif %}
 {% endblock %}

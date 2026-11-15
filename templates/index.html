@@ -1,32 +1,82 @@
 {% extends "base.html" %}
+{% block title %}Home{% endblock %}
 {% block content %}
 <section class="hero">
-  <h1>Need help? We're here.</h1>
-  <p>Report an emergency or request assistance from your barangay.</p>
-  <div class="actions">
-    <a class="btn btn-danger btn-lg" href="{{ url_for('report') }}">🚨 Report an Emergency</a>
-    <a class="btn btn-primary btn-lg" href="{{ url_for('assistance') }}">🤝 Request Assistance</a>
-    <a class="btn btn-outline btn-lg" href="{{ url_for('track') }}">🔎 Track a Request</a>
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="live-dot"></span> HERE FOR OUR COMMUNITY</p>
+    <h1>Help, closer <span>to home.</span></h1>
+    <p class="hero-lede">One simple place to report an emergency, ask for barangay assistance, and follow your request.</p>
+    <div class="actions hero-actions">
+      <a class="btn btn-danger btn-lg" href="{{ url_for('report') }}"><span aria-hidden="true">＋</span> Report an emergency</a>
+      <a class="btn btn-light btn-lg" href="{{ url_for('assistance') }}">Request assistance <span aria-hidden="true">→</span></a>
+    </div>
+    <a class="hero-track-link" href="{{ url_for('track') }}">Already have a reference code? <strong>Track your request →</strong></a>
+    <div class="hero-assurance"><span aria-hidden="true">✓</span> No account needed to submit a report or request</div>
+  </div>
+  <div class="hero-visual">
+    <img src="{{ url_for('static', filename='images/community-response.svg') }}" alt="" aria-hidden="true">
+    <div class="visual-caption">
+      <span class="caption-icon" aria-hidden="true">✦</span>
+      <span><strong>Connected to your barangay</strong><small>Report · Request · Track</small></span>
+    </div>
   </div>
 </section>
 
-<section class="card">
-  <h2>Emergency Hotlines</h2>
-  <ul class="hotlines">
-    {% for name, number in hotlines %}
-      <li>
-        <span>{{ name }}</span>
-        <span class="hotline-number">
-          <strong>{{ number }}</strong>
-          {% if number != "0000-000-0000" %}
-            <a class="btn btn-call btn-sm" href="tel:{{ number|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">Call</a>
-          {% else %}
-            <span class="muted">Number not set</span>
-          {% endif %}
-        </span>
-      </li>
-    {% endfor %}
-  </ul>
-  <p class="muted">On a phone, tap Call to open your dialer. For life-threatening emergencies, call first, then file a report here.</p>
+<section class="emergency-banner" aria-label="Emergency call information">
+  <span class="emergency-icon" aria-hidden="true">☎</span>
+  <div><strong>In immediate danger?</strong><small>Call emergency services first. This website is not a replacement for an emergency call.</small></div>
+  <a class="btn btn-call" href="tel:911">Call 911 <span aria-hidden="true">↗</span></a>
+</section>
+
+<section class="section-block">
+  <div class="section-heading">
+    <div><p class="eyebrow">HOW WE CAN HELP</p><h2>Support, made straightforward.</h2></div>
+    <p>Choose what you need. We’ll guide you through the next step.</p>
+  </div>
+  <div class="service-grid">
+    <a class="service-card service-red" href="{{ url_for('report') }}">
+      <span class="service-number">01</span><span class="service-icon" aria-hidden="true">!</span>
+      <h3>Report an emergency</h3>
+      <p>Share what happened, where it happened, and how responders can reach you.</p>
+      <span class="service-link">Send a report <b aria-hidden="true">→</b></span>
+    </a>
+    <a class="service-card service-blue" href="{{ url_for('assistance') }}">
+      <span class="service-number">02</span><span class="service-icon" aria-hidden="true">+</span>
+      <h3>Request assistance</h3>
+      <p>Submit a request for food, medical, shelter, or other community support.</p>
+      <span class="service-link">Request support <b aria-hidden="true">→</b></span>
+    </a>
+    <a class="service-card service-green" href="{{ url_for('track') }}">
+      <span class="service-number">03</span><span class="service-icon" aria-hidden="true">↗</span>
+      <h3>Track a request</h3>
+      <p>Use your reference code to check the latest status and any barangay notes.</p>
+      <span class="service-link">Check a status <b aria-hidden="true">→</b></span>
+    </a>
+  </div>
+</section>
+
+<section class="hotline-section">
+  <div class="hotline-intro">
+    <p class="eyebrow">SAVE THESE NUMBERS</p>
+    <h2>Emergency hotlines</h2>
+    <p>On a phone, tap a call button to open your dialer. Replace any sample numbers with verified local contacts.</p>
+  </div>
+  <div class="hotline-card">
+    <ul class="hotlines">
+      {% for name, number in hotlines %}
+        <li>
+          <span class="hotline-label"><span class="hotline-dot"></span>{{ name }}</span>
+          <span class="hotline-number">
+            <strong>{{ number }}</strong>
+            {% if number != "0000-000-0000" %}
+              <a class="hotline-call" href="tel:{{ number|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}" aria-label="Call {{ name }}">Call <span aria-hidden="true">↗</span></a>
+            {% else %}
+              <span class="muted">Not set</span>
+            {% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
 </section>
 {% endblock %}

@@ -1,11 +1,12 @@
-const CACHE_NAME = "barangay-ers-v1";
+const CACHE_NAME = "barangay-ers-v2";
 const APP_PAGES = ["/", "/report", "/assistance"];
 const APP_ASSETS = [
   "/static/style.css",
   "/static/manifest.webmanifest",
   "/static/icons/app-192.png",
   "/static/icons/app-512.png",
-  "/static/icons/app.svg"
+  "/static/icons/app.svg",
+  "/static/images/community-response.svg"
 ];
 
 self.addEventListener("install", event => {

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="card center">
-  <h1>✅ Submitted</h1>
-  <p>Your reference code is:</p>
-  <p class="refcode">{{ ref }}</p>
-  <p class="muted">Save this code. Use it on the Track page to check the status of your request.</p>
-  <a class="btn btn-primary" href="{{ url_for('track') }}">Track my request</a>
-  <a class="btn btn-outline" href="{{ url_for('index') }}">Home</a>
+<section class="success-panel">
+  <span class="success-mark" aria-hidden="true">✓</span>
+  <p class="eyebrow">SUBMISSION RECEIVED</p>
+  <h1>Thank you. Your request is in.</h1>
+  <p class="success-lede">Keep this reference code. You’ll need it to check the status of your report or assistance request.</p>
+  <div class="reference-box"><small>YOUR REFERENCE CODE</small><strong class="refcode">{{ ref }}</strong></div>
+  <div class="actions">
+    <a class="btn btn-primary btn-lg" href="{{ url_for('track') }}">Track your request <span aria-hidden="true">→</span></a>
+    <a class="btn btn-light btn-lg" href="{{ url_for('index') }}">Return home</a>
+  </div>
 </section>
 {% if request.args.get('draft') == 'report' %}
 <script>localStorage.removeItem('barangay-ers-report-draft');</script>

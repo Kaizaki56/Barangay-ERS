@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Incidents{% endblock %}
 {% block content %}
-<h1>Incidents</h1>
+<header class="page-heading heading-with-action">
+  <div><p class="eyebrow">RESPONSE MANAGEMENT</p><h1>Incident reports</h1><p>Search incoming reports and filter by current response status.</p></div>
+  <a class="btn btn-call" href="tel:911">☎ Call 911</a>
+</header>
 <form class="card form inline search-form" method="get" action="{{ url_for('incidents') }}">
   {% if current %}<input type="hidden" name="status" value="{{ current }}">{% endif %}
   <label class="search-label">Search reports
