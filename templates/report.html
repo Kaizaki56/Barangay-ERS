@@ -1,88 +1,167 @@
 {% extends "base.html" %}
-{% block title %}Report Emergency{% endblock %}
+{% block title %}{{ tr("Report an emergency") }}{% endblock %}
 {% block content %}
 <header class="page-heading">
-  <p class="eyebrow">PUBLIC REPORTING</p>
-  <h1>Report an emergency</h1>
-  <p>Share the details responders need to understand what happened and where to find you.</p>
+  <p class="eyebrow">{{ tr("PUBLIC REPORTING") }}</p>
+  <h1>{{ tr("Report an emergency") }}</h1>
+  <p>{{ tr("Share the details responders need to understand what happened and where to find you.") }}</p>
 </header>
+
 <div class="form-layout">
 <form method="post" class="card form form-card" id="incident-form" enctype="multipart/form-data">
-  <label>Your name *
-    <input name="reporter_name" value="{{ form.get('reporter_name','') }}" required>
-  </label>
-  <label>Contact number *
-    <input name="contact" type="tel" inputmode="tel" autocomplete="tel" value="{{ form.get('contact','') }}" required>
-  </label>
-  <label>Type of incident *
-    <select name="incident_type" required>
-      <option value="">-- Select --</option>
-      {% for t in types %}<option {{ 'selected' if form.get('incident_type')==t }}>{{ t }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Purok / Zone
-    <select name="purok">
-      {% for p in puroks %}<option {{ 'selected' if form.get('purok')==p }}>{{ p }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Address / Landmark
-    <input name="address" value="{{ form.get('address','') }}" placeholder="e.g. Near the basketball court">
-  </label>
-  <label>What happened?
-    <textarea name="description" rows="4">{{ form.get('description','') }}</textarea>
-  </label>
-  <label>Attach a photo (optional, up to 5 MB)
-    <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
-  </label>
+  <fieldset class="form-section">
+    <legend><span>01</span> {{ tr("Your details") }}</legend>
+    <div class="form-grid">
+      <label>{{ tr("Your name *") }}
+        <input name="reporter_name" autocomplete="name" value="{{ form.get('reporter_name','') }}" placeholder="{{ tr('e.g. Juan dela Cruz') }}" required>
+      </label>
+      <label>{{ tr("Contact number *") }}
+        <input name="contact" type="tel" inputmode="tel" autocomplete="tel" value="{{ form.get('contact','') }}" placeholder="{{ tr('e.g. 0917-123-4567') }}" required>
+      </label>
+    </div>
+  </fieldset>
 
-  <input type="hidden" name="latitude" id="latitude">
-  <input type="hidden" name="longitude" id="longitude">
-  <button type="button" class="btn btn-outline" id="geo-btn">📍 Share my location</button>
-  <span id="geo-status" class="muted" role="status" aria-live="polite"></span>
+  <fieldset class="form-section">
+    <legend><span>02</span> {{ tr("Incident details") }}</legend>
+    <div class="form-grid">
+      <label>{{ tr("Type of incident *") }}
+        <select name="incident_type" required>
+          <option value="">{{ tr("-- Select Incident Type --") }}</option>
+          {% for t in types %}<option value="{{ t }}" {{ 'selected' if form.get('incident_type')==t }}>{{ tr(t) }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>{{ tr("Purok / Zone") }}
+        <select name="purok">
+          {% for p in puroks %}<option value="{{ p }}" {{ 'selected' if form.get('purok')==p }}>{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="form-grid-wide">{{ tr("Address / Landmark") }}
+        <input name="address" autocomplete="street-address" value="{{ form.get('address','') }}" placeholder="{{ tr('e.g. Near the basketball court, Purok 2') }}">
+      </label>
+      <label class="form-grid-wide">{{ tr("What happened?") }}
+        <textarea name="description" rows="4" placeholder="{{ tr('Describe the emergency situation, number of people affected, or special hazards...') }}">{{ form.get('description','') }}</textarea>
+      </label>
+    </div>
+  </fieldset>
 
-  <button class="btn btn-danger btn-lg" type="submit">Send Report</button>
-  <p class="muted" id="draft-status" role="status" aria-live="polite">
-    Your text details are saved as a draft on this device. Drafts are not sent until you submit while online.
-  </p>
-  <button class="btn btn-outline btn-sm" id="clear-draft" type="button">Clear saved draft</button>
+  <fieldset class="form-section">
+    <legend><span>03</span> {{ tr("Location and photo") }}</legend>
+    <label>{{ tr("Attach a photo (optional, up to 5 MB)") }}
+      <div class="file-dropzone">
+        <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </div>
+        <div class="dropzone-text">
+          <strong>{{ tr("Take a photo or choose an image") }}</strong>
+          <small>{{ tr("JPG, PNG, or WebP up to 5 MB") }}</small>
+        </div>
+      </div>
+    </label>
+
+    <div class="photo-preview-wrap" id="photo-preview-wrap" style="display: none;">
+      <img src="" alt="{{ tr('Selected photo preview') }}" id="photo-preview-img" class="photo-preview-thumb">
+      <div class="photo-preview-info">
+        <strong id="photo-preview-name"></strong>
+        <small id="photo-preview-size"></small>
+        <button type="button" class="btn btn-outline btn-sm btn-remove-photo" id="remove-photo-btn">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+          {{ tr("Remove photo") }}
+        </button>
+      </div>
+    </div>
+
+    <input type="hidden" name="latitude" id="latitude">
+    <input type="hidden" name="longitude" id="longitude">
+
+    <div class="geo-action-wrap">
+      <button type="button" class="btn btn-outline" id="geo-btn">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
+        {{ tr("Share my location") }}
+      </button>
+      <span id="geo-status" class="muted" role="status" aria-live="polite"></span>
+    </div>
+  </fieldset>
+
+  <details class="privacy-note">
+    <summary>🔒 {{ tr("How we use your information") }}</summary>
+    <p>{{ tr("Your information is used to respond to your submission and may be viewed by authorized barangay staff.") }}</p>
+    <p>{{ tr("Only include details needed to respond. If this is urgent, call emergency services.") }}</p>
+  </details>
+
+  <div class="form-submit">
+    <button class="btn btn-danger btn-lg" type="submit">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
+      <strong>{{ tr("Send Report") }}</strong>
+    </button>
+    <div class="draft-indicator">
+      <span id="draft-status" role="status" aria-live="polite">
+        {{ tr("Your text details are saved as a draft on this device. Drafts are not sent until you submit while online.") }}
+      </span>
+    </div>
+    <button class="btn btn-outline btn-sm" id="clear-draft" type="button">{{ tr("Clear saved draft") }}</button>
+  </div>
 </form>
+
 <aside class="side-stack">
   <section class="side-card emergency-side">
-    <span class="side-icon" aria-hidden="true">☎</span>
-    <p class="eyebrow">IMMEDIATE DANGER?</p>
-    <h2>Call emergency services first.</h2>
-    <p>This online report is not monitored as an emergency call and may not be seen immediately.</p>
-    <a class="btn btn-call" href="tel:911">Call 911</a>
+    <div class="side-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+    </div>
+    <p class="eyebrow">{{ tr("IMMEDIATE DANGER?") }}</p>
+    <h2>{{ tr("Call emergency services first.") }}</h2>
+    <p>{{ tr("This online report is not monitored as an emergency call and may not be seen immediately.") }}</p>
+    <a class="btn btn-call" href="tel:911">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+      <strong>{{ tr("Call 911") }}</strong>
+    </a>
   </section>
+
   <section class="side-card">
-    <span class="side-step">AFTER YOU SUBMIT</span>
-    <h2>Keep your reference code</h2>
-    <p>Use the code on your confirmation page to check for status updates and barangay notes.</p>
-    <a class="text-link" href="{{ url_for('track') }}">Track a report <span aria-hidden="true">→</span></a>
+    <span class="side-step">{{ tr("AFTER YOU SUBMIT") }}</span>
+    <h2>{{ tr("Keep your reference code") }}</h2>
+    <p>{{ tr("Use the code on your confirmation page to check for status updates and barangay notes.") }}</p>
+    <a class="text-link" href="{{ url_for('track') }}">
+      {{ tr("Track a report") }}
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M12.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+    </a>
   </section>
 </aside>
 </div>
 
 <script>
+const reportMessages = {
+  locationUnsupported: {{ tr("Location not supported.")|tojson }},
+  gettingLocation: {{ tr("Getting location…")|tojson }},
+  locationAttached: {{ tr("✔ Location attached")|tojson }},
+  locationDenied: {{ tr("Location permission was denied. You can still enter the address.")|tojson }},
+  locationUnavailable: {{ tr("Could not get location. Check your device settings and try again.")|tojson }},
+  draftSaved: {{ tr("Draft saved on this device. It is not sent until you submit while online.")|tojson }},
+  draftUnavailable: {{ tr("Draft saving is unavailable in this browser.")|tojson }},
+  draftRestored: {{ tr("Saved draft restored from this device.")|tojson }},
+  draftRestoreFailed: {{ tr("Could not restore the saved draft.")|tojson }},
+  offline: {{ tr("You are offline. Your draft is saved; reconnect and submit again.")|tojson }},
+  draftCleared: {{ tr("Saved draft cleared from this device.")|tojson }}
+};
 document.getElementById('geo-btn').addEventListener('click', () => {
   const status = document.getElementById('geo-status');
-  if (!navigator.geolocation) { status.textContent = 'Location not supported.'; return; }
-  status.textContent = 'Getting location…';
+  if (!navigator.geolocation) { status.textContent = reportMessages.locationUnsupported; return; }
+  status.textContent = reportMessages.gettingLocation;
   navigator.geolocation.getCurrentPosition(pos => {
     document.getElementById('latitude').value = pos.coords.latitude;
     document.getElementById('longitude').value = pos.coords.longitude;
-    status.textContent = '✔ Location attached';
+    status.textContent = reportMessages.locationAttached;
     saveDraft();
   }, error => {
     status.textContent = error.code === error.PERMISSION_DENIED
-      ? 'Location permission was denied. You can still enter the address.'
-      : 'Could not get location. Check your device settings and try again.';
+      ? reportMessages.locationDenied
+      : reportMessages.locationUnavailable;
   }, { enableHighAccuracy: true, timeout: 10000 });
 });
 
 const reportForm = document.getElementById('incident-form');
 const draftStatus = document.getElementById('draft-status');
-const draftKey = 'barangay-ers-report-draft';
+const draftKey = 'saklolo-report-draft';
 
 function saveDraft() {
   const draft = {};
@@ -93,9 +172,9 @@ function saveDraft() {
   }
   try {
     localStorage.setItem(draftKey, JSON.stringify(draft));
-    draftStatus.textContent = 'Draft saved on this device. It is not sent until you submit while online.';
+    draftStatus.textContent = reportMessages.draftSaved;
   } catch {
-    draftStatus.textContent = 'Draft saving is unavailable in this browser.';
+    draftStatus.textContent = reportMessages.draftUnavailable;
   }
 }
 
@@ -106,10 +185,10 @@ try {
       const field = reportForm.elements.namedItem(name);
       if (field && field.type !== 'file') field.value = value;
     }
-    draftStatus.textContent = 'Saved draft restored from this device.';
+    draftStatus.textContent = reportMessages.draftRestored;
   }
 } catch {
-  draftStatus.textContent = 'Could not restore the saved draft.';
+  draftStatus.textContent = reportMessages.draftRestoreFailed;
 }
 
 reportForm.addEventListener('input', saveDraft);
@@ -117,14 +196,45 @@ reportForm.addEventListener('change', saveDraft);
 reportForm.addEventListener('submit', event => {
   if (!navigator.onLine) {
     event.preventDefault();
-    draftStatus.textContent = 'You are offline. Your draft is saved; reconnect and submit again.';
+    draftStatus.textContent = reportMessages.offline;
   }
 });
 
 document.getElementById('clear-draft').addEventListener('click', () => {
   localStorage.removeItem(draftKey);
   reportForm.reset();
-  draftStatus.textContent = 'Saved draft cleared from this device.';
+  if (photoPreviewWrap) photoPreviewWrap.style.display = 'none';
+  draftStatus.textContent = reportMessages.draftCleared;
 });
+
+// Photo preview handler
+const photoInput = document.querySelector('input[name="photo"]');
+const photoPreviewWrap = document.getElementById('photo-preview-wrap');
+const photoPreviewImg = document.getElementById('photo-preview-img');
+const photoPreviewName = document.getElementById('photo-preview-name');
+const photoPreviewSize = document.getElementById('photo-preview-size');
+const removePhotoBtn = document.getElementById('remove-photo-btn');
+
+if (photoInput && photoPreviewWrap) {
+  photoInput.addEventListener('change', () => {
+    const file = photoInput.files && photoInput.files[0];
+    if (file && file.type.startsWith('image/')) {
+      photoPreviewImg.src = URL.createObjectURL(file);
+      photoPreviewName.textContent = file.name;
+      photoPreviewSize.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+      photoPreviewWrap.style.display = 'flex';
+    } else {
+      photoPreviewWrap.style.display = 'none';
+    }
+  });
+
+  if (removePhotoBtn) {
+    removePhotoBtn.addEventListener('click', () => {
+      photoInput.value = '';
+      photoPreviewWrap.style.display = 'none';
+      photoPreviewImg.src = '';
+    });
+  }
+}
 </script>
 {% endblock %}

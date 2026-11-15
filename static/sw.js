@@ -1,8 +1,8 @@
-const CACHE_NAME = "barangay-ers-v2";
+const CACHE_NAME = "barangay-ers-v3";
 const APP_PAGES = ["/", "/report", "/assistance"];
 const APP_ASSETS = [
   "/static/style.css",
-  "/static/manifest.webmanifest",
+  "/manifest.webmanifest",
   "/static/icons/app-192.png",
   "/static/icons/app-512.png",
   "/static/icons/app.svg",

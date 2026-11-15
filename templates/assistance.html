@@ -1,51 +1,84 @@
 {% extends "base.html" %}
-{% block title %}Request Assistance{% endblock %}
+{% block title %}{{ tr("Request assistance") }}{% endblock %}
 {% block content %}
 <header class="page-heading">
-  <p class="eyebrow">COMMUNITY SUPPORT</p>
-  <h1>Request assistance</h1>
-  <p>Tell us what support you need. The barangay team can review your request and follow up using your contact number.</p>
+  <p class="eyebrow">{{ tr("COMMUNITY SUPPORT") }}</p>
+  <h1>{{ tr("Request assistance") }}</h1>
+  <p>{{ tr("Tell us what support you need. The barangay team can review your request and follow up using your contact number.") }}</p>
 </header>
+
 <div class="form-layout">
 <form method="post" class="card form form-card">
-  <label>Full name *
-    <input name="resident_name" value="{{ form.get('resident_name','') }}" required>
-  </label>
-  <label>Contact number *
-    <input name="contact" type="tel" inputmode="tel" autocomplete="tel" value="{{ form.get('contact','') }}" required>
-  </label>
-  <label>Purok / Zone
-    <select name="purok">
-      {% for p in puroks %}<option {{ 'selected' if form.get('purok')==p }}>{{ p }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Household members
-    <input type="number" min="1" name="household_members" value="{{ form.get('household_members', 1) }}">
-  </label>
-  <label>Type of assistance *
-    <select name="assistance_type" required>
-      <option value="">-- Select --</option>
-      {% for t in types %}<option {{ 'selected' if form.get('assistance_type')==t }}>{{ t }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Reason / details
-    <textarea name="reason" rows="4">{{ form.get('reason','') }}</textarea>
-  </label>
-  <button class="btn btn-primary btn-lg" type="submit">Submit Request</button>
+  <fieldset class="form-section">
+    <legend><span>01</span> {{ tr("Your details") }}</legend>
+    <div class="form-grid">
+      <label>{{ tr("Full name *") }}
+        <input name="resident_name" autocomplete="name" value="{{ form.get('resident_name','') }}" placeholder="{{ tr('e.g. Maria Santos') }}" required>
+      </label>
+      <label>{{ tr("Contact number *") }}
+        <input name="contact" type="tel" inputmode="tel" autocomplete="tel" value="{{ form.get('contact','') }}" placeholder="{{ tr('e.g. 0918-765-4321') }}" required>
+      </label>
+      <label>{{ tr("Purok / Zone") }}
+        <select name="purok">
+          {% for p in puroks %}<option value="{{ p }}" {{ 'selected' if form.get('purok')==p }}>{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>{{ tr("Household members") }}
+        <input type="number" min="1" name="household_members" value="{{ form.get('household_members', 1) }}">
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend><span>02</span> {{ tr("Assistance details") }}</legend>
+    <label>{{ tr("Type of assistance *") }}
+      <select name="assistance_type" required>
+        <option value="">{{ tr("-- Select Assistance Category --") }}</option>
+        {% for t in types %}<option value="{{ t }}" {{ 'selected' if form.get('assistance_type')==t }}>{{ tr(t) }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>{{ tr("Reason / details") }}
+      <textarea name="reason" rows="4" placeholder="{{ tr('Please describe your specific need (e.g. food pack due to flood, medical prescription assistance, evacuation shelter...)') }}">{{ form.get('reason','') }}</textarea>
+    </label>
+  </fieldset>
+
+  <details class="privacy-note">
+    <summary>🔒 {{ tr("How we use your information") }}</summary>
+    <p>{{ tr("Your information is used to respond to your submission and may be viewed by authorized barangay staff.") }}</p>
+    <p>{{ tr("Only include details needed to respond. If this is urgent, call emergency services.") }}</p>
+  </details>
+
+  <button class="btn btn-primary btn-lg" type="submit">
+    <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+    <strong>{{ tr("Submit Request") }}</strong>
+  </button>
 </form>
+
 <aside class="side-stack">
   <section class="side-card">
-    <span class="side-icon side-icon-blue" aria-hidden="true">+</span>
-    <p class="eyebrow">REQUESTING SUPPORT</p>
-    <h2>What happens next?</h2>
-    <p>Save the reference code shown after submission. You can use it to check your request status later.</p>
-    <a class="text-link" href="{{ url_for('track') }}">Track a request <span aria-hidden="true">→</span></a>
+    <div class="side-icon side-icon-blue" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="22" height="22"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/></svg>
+    </div>
+    <p class="eyebrow">{{ tr("REQUESTING SUPPORT") }}</p>
+    <h2>{{ tr("What happens next?") }}</h2>
+    <p>{{ tr("Save the reference code shown after submission. You can use it to check your request status later.") }}</p>
+    <a class="text-link" href="{{ url_for('track') }}">
+      {{ tr("Track a request") }}
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M12.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+    </a>
   </section>
+
   <section class="side-card emergency-side">
-    <p class="eyebrow">NEED URGENT HELP?</p>
-    <h2>Call emergency services.</h2>
-    <p>For immediate danger or a life-threatening emergency, call before submitting a request online.</p>
-    <a class="btn btn-call" href="tel:911">Call 911</a>
+    <div class="side-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+    </div>
+    <p class="eyebrow">{{ tr("NEED URGENT HELP?") }}</p>
+    <h2>{{ tr("Call emergency services first.") }}</h2>
+    <p>{{ tr("For immediate danger or a life-threatening emergency, call before submitting a request online.") }}</p>
+    <a class="btn btn-call" href="tel:911">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+      <strong>{{ tr("Call 911") }}</strong>
+    </a>
   </section>
 </aside>
 </div>

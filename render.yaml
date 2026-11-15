@@ -1,17 +1,37 @@
 services:
   - type: web
-    name: barangay-ers
+    name: saklolo
     env: python
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
     autoDeploy: true
     envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: saklolo-db
+          property: connectionString
       - key: SECRET_KEY
         generateValue: true
       - key: ADMIN_PASSWORD
         generateValue: true
       - key: BARANGAY_NAME
         value: Barangay Sample
+      - key: DEFAULT_LANGUAGE
+        value: en
+      - key: BRAND_LOGO
+        value: icons/app.svg
+      - key: BRAND_PRIMARY
+        value: "#10233f"
+      - key: BRAND_SECONDARY
+        value: "#2469a7"
+      - key: BRAND_ACCENT
+        value: "#b83c34"
       - key: DATABASE_PATH
-        value: beras.db
+        value: saklolo.db
+
+databases:
+  - name: saklolo-db
+    databaseName: saklolo
+    user: saklolo_user
+    plan: free

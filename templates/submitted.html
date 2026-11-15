@@ -1,16 +1,51 @@
 {% extends "base.html" %}
+{% block title %}{{ tr("SUBMISSION RECEIVED") }}{% endblock %}
 {% block content %}
 <section class="success-panel">
-  <span class="success-mark" aria-hidden="true">✓</span>
-  <p class="eyebrow">SUBMISSION RECEIVED</p>
-  <h1>Thank you. Your request is in.</h1>
-  <p class="success-lede">Keep this reference code. You’ll need it to check the status of your report or assistance request.</p>
-  <div class="reference-box"><small>YOUR REFERENCE CODE</small><strong class="refcode">{{ ref }}</strong></div>
-  <div class="actions">
-    <a class="btn btn-primary btn-lg" href="{{ url_for('track') }}">Track your request <span aria-hidden="true">→</span></a>
-    <a class="btn btn-light btn-lg" href="{{ url_for('index') }}">Return home</a>
+  <div class="success-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="32" height="32"><polyline points="20 6 9 17 4 12"/></svg>
+  </div>
+  <p class="eyebrow">{{ tr("SUBMISSION RECEIVED") }}</p>
+  <h1>{{ tr("Thank you. Your request is in.") }}</h1>
+  <p class="success-lede">{{ tr("Keep this reference code. You’ll need it to check the status of your report or assistance request.") }}</p>
+  
+  <div class="reference-box">
+    <small>{{ tr("YOUR REFERENCE CODE") }}</small>
+    <strong class="refcode" id="refcode-val">{{ ref }}</strong>
+    <button type="button" class="copy-btn" id="copy-ref-btn" aria-label="{{ tr('Copy reference code to clipboard') }}">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z"/><path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z"/></svg>
+      <span id="copy-btn-text">{{ tr("Copy Reference Code") }}</span>
+    </button>
+  </div>
+
+  <div class="actions" style="justify-content: center;">
+    <a class="btn btn-primary btn-lg" href="{{ url_for('track') }}">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+      {{ tr("Track your request") }}
+    </a>
+    <button class="btn btn-outline btn-lg" type="button" onclick="window.print()">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clip-rule="evenodd"/></svg>
+      {{ tr("Print / Save page") }}
+    </button>
+    <a class="btn btn-light btn-lg" href="{{ url_for('index') }}">{{ tr("Return home") }}</a>
   </div>
 </section>
+
+<script>
+document.getElementById('copy-ref-btn').addEventListener('click', async () => {
+  const code = document.getElementById('refcode-val').innerText.trim();
+  const btnText = document.getElementById('copy-btn-text');
+  try {
+    await navigator.clipboard.writeText(code);
+    const original = btnText.innerText;
+    btnText.innerText = "✓ Copied!";
+    setTimeout(() => { btnText.innerText = original; }, 2500);
+  } catch (err) {
+    prompt("Copy your reference code:", code);
+  }
+});
+</script>
+
 {% if request.args.get('draft') == 'report' %}
 <script>localStorage.removeItem('barangay-ers-report-draft');</script>
 {% endif %}

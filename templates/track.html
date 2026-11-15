@@ -1,31 +1,134 @@
 {% extends "base.html" %}
-{% block title %}Track{% endblock %}
+{% block title %}{{ tr("Track") }}{% endblock %}
 {% block content %}
 <header class="page-heading">
-  <p class="eyebrow">REQUEST UPDATES</p>
-  <h1>Track your request</h1>
-  <p>Enter the reference code you received after submitting an emergency report or assistance request.</p>
+  <p class="eyebrow">{{ tr("REQUEST UPDATES") }}</p>
+  <h1>{{ tr("Track your request") }}</h1>
+  <p>{{ tr("Enter the reference code you received after submitting an emergency report or assistance request.") }}</p>
 </header>
+
 <form method="post" class="card form inline track-form">
-  <label class="track-input">Reference code
-    <input name="ref" placeholder="e.g. INC-261102-AB12" autocomplete="off" required>
+  <label class="track-input">{{ tr("Reference code") }}
+    <input name="ref" placeholder="{{ tr('e.g. INC-261102-AB12') }}" value="{{ searched_ref or request.form.get('ref', '') }}" autocomplete="off" required autofocus>
   </label>
-  <button class="btn btn-primary btn-lg" type="submit">Check status <span aria-hidden="true">→</span></button>
+  <button class="btn btn-primary btn-lg" type="submit">
+    <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+    {{ tr("Check status") }}
+  </button>
 </form>
 
 {% if record %}
 <section class="card track-result">
   <div class="track-result-heading">
-    <div><p class="eyebrow">REQUEST FOUND</p><h2>{{ record['ref_code'] }}</h2></div>
-    <span class="badge s-{{ record['status']|lower }}">{{ record['status'] }}</span>
+    <div>
+      <p class="eyebrow">{{ tr("REQUEST FOUND") }}</p>
+      <h2>{{ record['ref_code'] }}</h2>
+    </div>
+    <span class="badge badge-large s-{{ record['status']|lower }}">{{ tr(record['status']) }}</span>
   </div>
+
+  {% set cur_status = record['status']|lower %}
   {% if kind == 'incident' %}
-    <p><strong>{{ record['incident_type'] }}</strong><span class="detail-separator">·</span>{{ record['purok'] }}</p>
+    <div class="status-stepper" aria-label="{{ tr('Incident progress') }}">
+      <div class="stepper-step {{ 'is-done' if cur_status in ['acknowledged', 'responding', 'resolved', 'closed'] else ('is-active' if cur_status == 'reported' else '') }}">
+        <div class="stepper-bullet">1</div>
+        <div class="stepper-label">{{ tr("Reported") }}</div>
+      </div>
+      <div class="stepper-step {{ 'is-done' if cur_status in ['responding', 'resolved', 'closed'] else ('is-active' if cur_status == 'acknowledged' else '') }}">
+        <div class="stepper-bullet">2</div>
+        <div class="stepper-label">{{ tr("Acknowledged") }}</div>
+      </div>
+      <div class="stepper-step {{ 'is-done' if cur_status in ['resolved', 'closed'] else ('is-active' if cur_status == 'responding' else '') }}">
+        <div class="stepper-bullet">3</div>
+        <div class="stepper-label">{{ tr("Responding") }}</div>
+      </div>
+      <div class="stepper-step {{ 'is-done is-active' if cur_status in ['resolved', 'closed'] else '' }}">
+        <div class="stepper-bullet">4</div>
+        <div class="stepper-label">{{ tr("Resolved") }}</div>
+      </div>
+    </div>
   {% else %}
-    <p><strong>{{ record['assistance_type'] }}</strong><span class="detail-separator">·</span>{{ record['purok'] }}</p>
+    <div class="status-stepper" aria-label="{{ tr('Assistance request progress') }}">
+      <div class="stepper-step {{ 'is-done' if cur_status in ['approved', 'released'] else ('is-active' if cur_status == 'pending' else '') }}">
+        <div class="stepper-bullet">1</div>
+        <div class="stepper-label">{{ tr("Pending") }}</div>
+      </div>
+      <div class="stepper-step {{ 'is-done' if cur_status == 'released' else ('is-active' if cur_status == 'approved' else '') }}">
+        <div class="stepper-bullet">2</div>
+        <div class="stepper-label">{{ tr("Approved") }}</div>
+      </div>
+      <div class="stepper-step {{ 'is-done is-active' if cur_status == 'released' else '' }}">
+        <div class="stepper-bullet">3</div>
+        <div class="stepper-label">{{ tr("Released") }}</div>
+      </div>
+      {% if cur_status == 'denied' %}
+        <div class="stepper-step is-active">
+          <div class="stepper-bullet">✕</div>
+          <div class="stepper-label">{{ tr("Denied") }}</div>
+        </div>
+      {% endif %}
+    </div>
   {% endif %}
-  <p class="muted">Filed {{ record['created_at'] }} · Last update {{ record['updated_at'] }}</p>
-  {% if record['admin_notes'] %}<div class="staff-note"><strong>Note from the barangay</strong><p>{{ record['admin_notes'] }}</p></div>{% endif %}
+
+  <div style="margin: 1rem 0;">
+    {% if kind == 'incident' %}
+      <p style="font-size: 1.05rem; margin: 0 0 .35rem;">
+        <strong>{{ tr(record['incident_type']) }}</strong>
+        <span class="detail-separator">·</span>
+        <span>{{ record['purok'] }}</span>
+        {% if record['address'] %} · <span class="muted">{{ record['address'] }}</span>{% endif %}
+      </p>
+    {% else %}
+      <p style="font-size: 1.05rem; margin: 0 0 .35rem;">
+        <strong>{{ tr(record['assistance_type']) }}</strong>
+        <span class="detail-separator">·</span>
+        <span>{{ record['purok'] }}</span>
+        {% if record['household_members'] %} · <span class="muted">{{ record['household_members'] }} {{ tr("Household members")|lower }}</span>{% endif %}
+      </p>
+    {% endif %}
+    <p class="muted" style="margin: 0;">{{ tr("Filed") }} {{ record['created_at'] }} · {{ tr("Last update") }} {{ record['updated_at'] }}</p>
+  </div>
+
+  {% if record['admin_notes'] %}
+    <div class="staff-note">
+      <strong>{{ tr("Note from the barangay") }}</strong>
+      <p>{{ record['admin_notes'] }}</p>
+    </div>
+  {% endif %}
+
+  <section class="timeline-section" aria-labelledby="timeline-heading">
+    <h3 id="timeline-heading">{{ tr("Status history") }}</h3>
+    {% if history %}
+      <ol class="status-timeline">
+        {% for item in history %}
+          <li class="{{ 'is-current' if loop.last else '' }}">
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <div class="timeline-entry {{ 'resident-update' if item['status'] == 'Resident Update' else '' }}">
+              <strong>{{ tr(item['status']) }}</strong>
+              <time datetime="{{ item['changed_at']|replace(' ', 'T') }}">{{ item['changed_at'] }}</time>
+              {% if item['note'] %}<p>{{ tr(item['note']) }}</p>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="muted">{{ tr("Status history will appear here when the barangay updates your request.") }}</p>
+    {% endif %}
+  </section>
+
+  <form action="{{ url_for('track_followup', ref_code=record['ref_code']) }}" method="post" class="followup-card">
+    <h3>{{ tr("Send a follow-up or additional info") }}</h3>
+    <p>{{ tr("Need to add more details, report a change in conditions, or provide new instructions for the barangay responders?") }}</p>
+    <label>
+      <textarea name="followup_note" rows="3" placeholder="{{ tr('e.g. Floodwater has risen to knee level; two elderly residents need evacuation...') }}" required></textarea>
+    </label>
+    <div style="margin-top: .75rem;">
+      <button type="submit" class="btn btn-primary btn-sm">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
+        {{ tr("Submit update to barangay") }}
+      </button>
+    </div>
+  </form>
 </section>
 {% endif %}
 {% endblock %}

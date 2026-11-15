@@ -1,6 +1,6 @@
 """
-Barangay Emergency Response & Assistance System (BERAS)
-Starter project: Flask + SQLite
+Saklolo — Barangay Emergency Response & Assistance System
+saklolo.ph
 
 Run:
     pip install -r requirements.txt
@@ -9,23 +9,62 @@ Then open http://127.0.0.1:5000
 
 Default admin login (CHANGE THIS): admin / admin123
 """
+import base64
+import csv
+import io
+import mimetypes
 import os
+import re
 import secrets
 import sqlite3
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from functools import wraps
+from urllib.parse import urlsplit
 
 from flask import (
     Flask, g, render_template, request, redirect, url_for,
-    session, flash, jsonify, abort, send_from_directory,
+    session, flash, jsonify, abort, send_from_directory, Response,
 )
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 
+from translations import translate
+
+try:
+    import psycopg2
+    import psycopg2.extras
+    PSYCOPG2_AVAILABLE = True
+except ImportError:
+    psycopg2 = None
+    PSYCOPG2_AVAILABLE = False
+
+try:
+    import cloudinary
+    import cloudinary.uploader
+    CLOUDINARY_AVAILABLE = True
+except ImportError:
+    cloudinary = None
+    CLOUDINARY_AVAILABLE = False
+
+CLOUDINARY_URL = os.environ.get("CLOUDINARY_URL")
+if CLOUDINARY_URL and CLOUDINARY_AVAILABLE:
+    try:
+        cloudinary.config()
+    except Exception as ce:
+        print(f"[Cloudinary Config Warning]: {ce}")
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATABASE = os.path.join(BASE_DIR, os.environ.get("DATABASE_PATH", "beras.db"))
+DATABASE_URL = os.environ.get("DATABASE_URL")
+DATABASE = os.path.join(BASE_DIR, os.environ.get("DATABASE_PATH", "saklolo.db"))
 UPLOAD_DIR = os.environ.get("UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
+
+
+def is_postgres():
+    return bool(DATABASE_URL and PSYCOPG2_AVAILABLE)
+
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
@@ -35,6 +74,24 @@ CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 # ---- Configuration you can edit ------------------------------------------
 BARANGAY_NAME = os.environ.get("BARANGAY_NAME", "Barangay Sample")
+LANGUAGES = {"en": "English", "fil": "Filipino"}
+DEFAULT_LANGUAGE = os.environ.get("DEFAULT_LANGUAGE", "en")
+if DEFAULT_LANGUAGE not in LANGUAGES:
+    DEFAULT_LANGUAGE = "en"
+
+
+def configured_color(name, default):
+    value = os.environ.get(name, default)
+    return value if re.fullmatch(r"#[0-9a-fA-F]{6}", value) else default
+
+
+BRAND_PRIMARY = configured_color("BRAND_PRIMARY", "#10233f")
+BRAND_SECONDARY = configured_color("BRAND_SECONDARY", "#2469a7")
+BRAND_ACCENT = configured_color("BRAND_ACCENT", "#b83c34")
+BRAND_LOGO = os.environ.get("BRAND_LOGO", "icons/app.svg").replace("\\", "/").lstrip("/")
+if ".." in BRAND_LOGO.split("/") or not BRAND_LOGO.lower().endswith((".svg", ".png", ".jpg", ".jpeg")):
+    BRAND_LOGO = "icons/app.svg"
+
 PUROKS = os.environ.get("PUROKS", "Purok 1,Purok 2,Purok 3,Purok 4,Purok 5").split(",")
 INCIDENT_TYPES = os.environ.get(
     "INCIDENT_TYPES",
@@ -57,10 +114,122 @@ PRIORITIES = ["Low", "Medium", "High", "Critical"]
 
 
 # ---- Database ------------------------------------------------------------
+class RowWrapper:
+    def __init__(self, description, values):
+        self._data = {}
+        self._values = tuple(values)
+        for i, col in enumerate(description):
+            self._data[col[0]] = values[i]
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return self._data[key]
+
+    def get(self, key, default=None):
+        return self._data.get(key, default)
+
+    def keys(self):
+        return self._data.keys()
+
+    def values(self):
+        return self._data.values()
+
+    def items(self):
+        return self._data.items()
+
+    def __iter__(self):
+        return iter(self._data)
+
+    def __len__(self):
+        return len(self._values)
+
+    def __contains__(self, key):
+        return key in self._data
+
+    def __repr__(self):
+        return repr(self._data)
+
+
+class PostgresCursorWrapper:
+    def __init__(self, cursor, lastrowid=None):
+        self._cursor = cursor
+        self.lastrowid = lastrowid
+
+    def _wrap_row(self, row):
+        if row is None:
+            return None
+        if not self._cursor.description:
+            return row
+        return RowWrapper(self._cursor.description, row)
+
+    def fetchone(self):
+        row = self._cursor.fetchone()
+        return self._wrap_row(row)
+
+    def fetchall(self):
+        rows = self._cursor.fetchall()
+        if not rows:
+            return []
+        desc = self._cursor.description
+        if not desc:
+            return rows
+        return [RowWrapper(desc, r) for r in rows]
+
+    def __iter__(self):
+        for r in self._cursor:
+            yield self._wrap_row(r)
+
+
+class PostgresConnectionWrapper:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, params=()):
+        pg_sql = sql.replace("?", "%s")
+        cursor = self._conn.cursor()
+        stripped = pg_sql.strip().rstrip(";")
+        lastrowid = None
+        if stripped.upper().startswith("INSERT INTO") and "RETURNING" not in stripped.upper():
+            try:
+                cursor.execute("SAVEPOINT sp_insert;")
+                cursor.execute(stripped + " RETURNING id;", params)
+                res = cursor.fetchone()
+                if res:
+                    lastrowid = res[0]
+                cursor.execute("RELEASE SAVEPOINT sp_insert;")
+                return PostgresCursorWrapper(cursor, lastrowid=lastrowid)
+            except Exception:
+                cursor.execute("ROLLBACK TO SAVEPOINT sp_insert;")
+        cursor.execute(pg_sql, params)
+        return PostgresCursorWrapper(cursor, lastrowid=lastrowid)
+
+    def executescript(self, script):
+        with self._conn.cursor() as cur:
+            cur.execute(script)
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DATABASE)
-        g.db.row_factory = sqlite3.Row
+        if is_postgres():
+            db_url = DATABASE_URL
+            if db_url.startswith("postgres://"):
+                db_url = db_url.replace("postgres://", "postgresql://", 1)
+            raw_conn = psycopg2.connect(db_url)
+            g.db = PostgresConnectionWrapper(raw_conn)
+        else:
+            conn = sqlite3.connect(DATABASE)
+            conn.row_factory = sqlite3.Row
+            g.db = conn
     return g.db
 
 
@@ -71,7 +240,7 @@ def close_db(_exc):
         db.close()
 
 
-SCHEMA = """
+SCHEMA_SQLITE = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE NOT NULL,
@@ -112,26 +281,189 @@ CREATE TABLE IF NOT EXISTS assistance_requests (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_type TEXT NOT NULL,
+    record_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT,
+    changed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS advisories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'warning',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS incident_photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ref_code TEXT UNIQUE NOT NULL,
+    filename TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    photo_data BLOB,
+    cloudinary_url TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_status_history_record
+    ON status_history (record_type, record_id, id);
 """
+
+SCHEMA_POSTGRES = """
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    full_name TEXT,
+    role TEXT NOT NULL DEFAULT 'staff'
+);
+CREATE TABLE IF NOT EXISTS incidents (
+    id SERIAL PRIMARY KEY,
+    ref_code TEXT UNIQUE NOT NULL,
+    reporter_name TEXT NOT NULL,
+    contact TEXT NOT NULL,
+    incident_type TEXT NOT NULL,
+    purok TEXT,
+    address TEXT,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    description TEXT,
+    image_filename TEXT,
+    priority TEXT NOT NULL DEFAULT 'Medium',
+    status TEXT NOT NULL DEFAULT 'Reported',
+    assigned_to TEXT,
+    admin_notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistance_requests (
+    id SERIAL PRIMARY KEY,
+    ref_code TEXT UNIQUE NOT NULL,
+    resident_name TEXT NOT NULL,
+    contact TEXT NOT NULL,
+    purok TEXT,
+    household_members INTEGER DEFAULT 1,
+    assistance_type TEXT NOT NULL,
+    reason TEXT,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    admin_notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS status_history (
+    id SERIAL PRIMARY KEY,
+    record_type TEXT NOT NULL,
+    record_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT,
+    changed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS advisories (
+    id SERIAL PRIMARY KEY,
+    message TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'warning',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS incident_photos (
+    id SERIAL PRIMARY KEY,
+    ref_code TEXT UNIQUE NOT NULL,
+    filename TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    photo_data BYTEA,
+    cloudinary_url TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_status_history_record
+    ON status_history (record_type, record_id, id);
+"""
+SCHEMA = SCHEMA_SQLITE
+
+
+# ---- SMS Notification Helper (Semaphore / Twilio) -------------------------
+SMS_ENABLED = os.environ.get("SMS_ENABLED", "false").lower() in ("true", "1", "yes")
+SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "semaphore").lower()
+SEMAPHORE_API_KEY = os.environ.get("SEMAPHORE_API_KEY", "")
+SEMAPHORE_SENDER_NAME = os.environ.get("SEMAPHORE_SENDER_NAME", "SAKLOLO")
+
+
+def send_sms(to_number, message):
+    if not to_number or not message:
+        return False
+    # Always print SMS dispatch log for tracking and local development
+    print(f"[SMS Notification Log] TO: {to_number} | MESSAGE: {message}")
+    if not SMS_ENABLED:
+        return True
+    try:
+        if SMS_PROVIDER == "semaphore" and SEMAPHORE_API_KEY:
+            data = urllib.parse.urlencode({
+                "apikey": SEMAPHORE_API_KEY,
+                "number": to_number,
+                "message": message,
+                "sendername": SEMAPHORE_SENDER_NAME
+            }).encode("utf-8")
+            req = urllib.request.Request("https://api.semaphore.co/api/v4/messages", data=data)
+            with urllib.request.urlopen(req, timeout=5) as response:
+                return response.status == 200
+        elif SMS_PROVIDER == "twilio":
+            account_sid = os.environ.get("TWILIO_ACCOUNT_SID")
+            auth_token = os.environ.get("TWILIO_AUTH_TOKEN")
+            from_number = os.environ.get("TWILIO_FROM_NUMBER")
+            if account_sid and auth_token and from_number:
+                url = f"https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages.json"
+                data = urllib.parse.urlencode({
+                    "To": to_number,
+                    "From": from_number,
+                    "Body": message
+                }).encode("utf-8")
+                req = urllib.request.Request(url, data=data)
+                credentials = f"{account_sid}:{auth_token}".encode("ascii")
+                req.add_header("Authorization", f"Basic {base64.b64encode(credentials).decode('ascii')}")
+                with urllib.request.urlopen(req, timeout=5) as response:
+                    return response.status in (200, 201)
+    except Exception as e:
+        print(f"[SMS Notification Error] Failed to send SMS to {to_number}: {e}")
+        return False
+    return True
 
 
 def init_db():
-    db = sqlite3.connect(DATABASE)
-    db.executescript(SCHEMA)
-    columns = {row[1] for row in db.execute("PRAGMA table_info(incidents)")}
-    if "image_filename" not in columns:
-        db.execute("ALTER TABLE incidents ADD COLUMN image_filename TEXT")
-    row = db.execute("SELECT 1 FROM users WHERE username = 'admin'").fetchone()
-    if not row:
-        admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
-        if not admin_password:
-            raise RuntimeError("ADMIN_PASSWORD must not be empty.")
-        db.execute(
-            "INSERT INTO users (username, password_hash, full_name, role) VALUES (?,?,?,?)",
-            ("admin", generate_password_hash(admin_password), "Barangay Administrator", "admin"),
-        )
-    db.commit()
-    db.close()
+    if is_postgres():
+        db_url = DATABASE_URL
+        if db_url.startswith("postgres://"):
+            db_url = db_url.replace("postgres://", "postgresql://", 1)
+        raw_conn = psycopg2.connect(db_url)
+        db = PostgresConnectionWrapper(raw_conn)
+        db.executescript(SCHEMA_POSTGRES)
+        db.commit()
+        row = db.execute("SELECT 1 FROM users WHERE username = ?", ("admin",)).fetchone()
+        if not row:
+            admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
+            if not admin_password:
+                raise RuntimeError("ADMIN_PASSWORD must not be empty.")
+            db.execute(
+                "INSERT INTO users (username, password_hash, full_name, role) VALUES (?,?,?,?)",
+                ("admin", generate_password_hash(admin_password), "Barangay Administrator", "admin"),
+            )
+            db.commit()
+        db.close()
+    else:
+        db = sqlite3.connect(DATABASE)
+        db.executescript(SCHEMA_SQLITE)
+        columns = {row[1] for row in db.execute("PRAGMA table_info(incidents)")}
+        if "image_filename" not in columns:
+            db.execute("ALTER TABLE incidents ADD COLUMN image_filename TEXT")
+        row = db.execute("SELECT 1 FROM users WHERE username = 'admin'").fetchone()
+        if not row:
+            admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
+            if not admin_password:
+                raise RuntimeError("ADMIN_PASSWORD must not be empty.")
+            db.execute(
+                "INSERT INTO users (username, password_hash, full_name, role) VALUES (?,?,?,?)",
+                ("admin", generate_password_hash(admin_password), "Barangay Administrator", "admin"),
+            )
+        db.commit()
+        db.close()
 
 
 def now():
@@ -140,6 +472,14 @@ def now():
 
 def new_ref(prefix):
     return f"{prefix}-{datetime.now():%y%m%d}-{secrets.token_hex(2).upper()}"
+
+
+def get_active_advisory():
+    try:
+        db = get_db()
+        return db.execute("SELECT * FROM advisories WHERE is_active = 1 ORDER BY id DESC LIMIT 1").fetchone()
+    except Exception:
+        return None
 
 
 # ---- Auth helpers --------------------------------------------------------
@@ -155,14 +495,37 @@ def login_required(view):
 
 @app.context_processor
 def inject_globals():
+    language = session.get("language", DEFAULT_LANGUAGE)
     return dict(
         barangay_name=BARANGAY_NAME,
         current_user=session.get("username"),
         hotlines=HOTLINES,
+        language=language,
+        tr=lambda message: translate(message, language),
+        brand_logo=BRAND_LOGO,
+        brand_primary=BRAND_PRIMARY,
+        brand_secondary=BRAND_SECONDARY,
+        brand_accent=BRAND_ACCENT,
+        active_advisory=get_active_advisory(),
     )
 
 
 # ---- Public routes -------------------------------------------------------
+@app.route("/language/<language>")
+def set_language(language):
+    if language not in LANGUAGES:
+        abort(404)
+    session["language"] = language
+    next_url = request.args.get("next", "/")
+    if (not next_url.startswith("/") or next_url.startswith("//") or "\\" in next_url):
+        next_url = url_for("index")
+    else:
+        parsed = urlsplit(next_url)
+        if parsed.scheme or parsed.netloc:
+            next_url = url_for("index")
+    return redirect(next_url)
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -180,6 +543,9 @@ def report():
 
         photo = request.files.get("photo")
         photo_filename = None
+        photo_bytes = None
+        photo_mime = None
+        cloudinary_url = None
         if photo and photo.filename:
             extension = os.path.splitext(secure_filename(photo.filename))[1].lower()
             header = photo.stream.read(12)
@@ -193,9 +559,27 @@ def report():
             if not valid_signatures.get(extension, False):
                 flash("Attach a valid JPG, PNG, or WebP image (maximum 5 MB).", "danger")
                 return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form=f)
-            os.makedirs(UPLOAD_DIR, exist_ok=True)
+            photo_bytes = photo.read()
+            photo_mime = photo.mimetype or "image/jpeg"
             photo_filename = f"{secrets.token_hex(16)}{extension}"
-            photo.save(os.path.join(UPLOAD_DIR, photo_filename))
+
+            if CLOUDINARY_URL and CLOUDINARY_AVAILABLE:
+                try:
+                    upload_res = cloudinary.uploader.upload(
+                        photo_bytes,
+                        folder="saklolo/incidents",
+                        public_id=f"{secrets.token_hex(8)}"
+                    )
+                    cloudinary_url = upload_res.get("secure_url")
+                except Exception as ce:
+                    print(f"[Cloudinary Upload Warning]: {ce}")
+
+            try:
+                os.makedirs(UPLOAD_DIR, exist_ok=True)
+                with open(os.path.join(UPLOAD_DIR, photo_filename), "wb") as pf:
+                    pf.write(photo_bytes)
+            except Exception:
+                pass
 
         def to_float(v):
             try:
@@ -205,7 +589,8 @@ def report():
 
         ref = new_ref("INC")
         db = get_db()
-        db.execute(
+        submitted_at = now()
+        incident_cursor = db.execute(
             """INSERT INTO incidents
                (ref_code, reporter_name, contact, incident_type, purok, address,
                 latitude, longitude, description, image_filename, priority, status, created_at, updated_at)
@@ -214,9 +599,31 @@ def report():
              to_float(f.get("latitude")), to_float(f.get("longitude")),
              f.get("description", "").strip(), photo_filename,
              "High" if itype in ("Fire", "Medical Emergency") else "Medium",
-             "Reported", now(), now()),
+             "Reported", submitted_at, submitted_at),
+        )
+        if photo_bytes:
+            try:
+                db.execute(
+                    """INSERT INTO incident_photos
+                       (ref_code, filename, mime_type, photo_data, cloudinary_url, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (ref, photo_filename, photo_mime, photo_bytes, cloudinary_url, submitted_at),
+                )
+            except Exception as pe:
+                print(f"[Database Photo Storage Warning]: {pe}")
+        db.execute(
+            """INSERT INTO status_history
+               (record_type, record_id, status, note, changed_at)
+               VALUES (?,?,?,?,?)""",
+            ("incident", incident_cursor.lastrowid, "Reported", "Report submitted", submitted_at),
         )
         db.commit()
+        # SMS notification to resident and barangay emergency responders
+        send_sms(contact, f"Saklolo: Report received. Ref Code: {ref}. Type: {itype}. Track your status at {request.host_url}track?ref={ref}")
+        if itype in ("Fire", "Medical Emergency", "Flood", "Accident"):
+            bg_phone = os.environ.get("HOTLINE_BARANGAY")
+            if bg_phone and bg_phone != "0000-000-0000":
+                send_sms(bg_phone, f"[SAKLOLO ALERT] {itype} reported in {f.get('purok')}. Ref: {ref}. Reporter: {name} ({contact})")
         return redirect(url_for("submitted", ref=ref, draft="report"))
     return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form={})
 
@@ -236,15 +643,23 @@ def assistance():
             members = 1
         ref = new_ref("AST")
         db = get_db()
-        db.execute(
+        submitted_at = now()
+        assistance_cursor = db.execute(
             """INSERT INTO assistance_requests
                (ref_code, resident_name, contact, purok, household_members,
                 assistance_type, reason, status, created_at, updated_at)
                VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (ref, name, contact, f.get("purok"), members, atype,
-             f.get("reason", "").strip(), "Pending", now(), now()),
+             f.get("reason", "").strip(), "Pending", submitted_at, submitted_at),
+        )
+        db.execute(
+            """INSERT INTO status_history
+               (record_type, record_id, status, note, changed_at)
+               VALUES (?,?,?,?,?)""",
+            ("assistance", assistance_cursor.lastrowid, "Pending", "Request submitted", submitted_at),
         )
         db.commit()
+        send_sms(contact, f"Saklolo: Assistance request received. Ref Code: {ref}. Type: {atype}. Track at {request.host_url}track?ref={ref}")
         return redirect(url_for("submitted", ref=ref))
     return render_template("assistance.html", puroks=PUROKS, types=ASSISTANCE_TYPES, form={})
 
@@ -256,9 +671,14 @@ def submitted(ref):
 
 @app.route("/track", methods=["GET", "POST"])
 def track():
-    record, kind = None, None
+    record, kind, history = None, None, []
+    ref = ""
     if request.method == "POST":
         ref = request.form.get("ref", "").strip().upper()
+    elif request.method == "GET" and request.args.get("ref"):
+        ref = request.args.get("ref", "").strip().upper()
+
+    if ref:
         db = get_db()
         record = db.execute("SELECT * FROM incidents WHERE ref_code = ?", (ref,)).fetchone()
         kind = "incident"
@@ -268,7 +688,51 @@ def track():
             kind = "assistance"
         if not record:
             flash("No record found for that reference code.", "danger")
-    return render_template("track.html", record=record, kind=kind)
+        else:
+            history = db.execute(
+                """SELECT status, note, changed_at FROM status_history
+                   WHERE record_type = ? AND record_id = ? ORDER BY id""",
+                (kind, record["id"]),
+            ).fetchall()
+    return render_template("track.html", record=record, kind=kind, history=history, searched_ref=ref)
+
+
+@app.route("/track/<ref_code>/update", methods=["POST"])
+def track_followup(ref_code):
+    ref_code = ref_code.strip().upper()
+    note = request.form.get("followup_note", "").strip()
+    if not note:
+        flash("Please enter an update message.", "warning")
+        return redirect(url_for("track", ref=ref_code))
+
+    db = get_db()
+    record = db.execute("SELECT * FROM incidents WHERE ref_code = ?", (ref_code,)).fetchone()
+    kind = "incident"
+    if not record:
+        record = db.execute("SELECT * FROM assistance_requests WHERE ref_code = ?", (ref_code,)).fetchone()
+        kind = "assistance"
+    if not record:
+        flash("No record found for that reference code.", "danger")
+        return redirect(url_for("track"))
+
+    t_now = now()
+    db.execute(
+        """INSERT INTO status_history
+           (record_type, record_id, status, note, changed_at)
+           VALUES (?, ?, ?, ?, ?)""",
+        (kind, record["id"], "Resident Update", note, t_now),
+    )
+    table = "incidents" if kind == "incident" else "assistance_requests"
+    db.execute(f"UPDATE {table} SET updated_at = ? WHERE id = ?", (t_now, record["id"]))
+    db.commit()
+
+    if kind == "incident" and record["priority"] in ("Critical", "High"):
+        bg_phone = os.environ.get("HOTLINE_BARANGAY")
+        if bg_phone and bg_phone != "0000-000-0000":
+            send_sms(bg_phone, f"[SAKLOLO ALERT] Update on {ref_code} ({record['incident_type']}): {note[:100]}")
+
+    flash("Your follow-up update has been recorded for responders.", "success")
+    return redirect(url_for("track", ref=ref_code))
 
 
 # ---- Admin routes --------------------------------------------------------
@@ -280,7 +744,9 @@ def login():
             (request.form.get("username", "").strip(),),
         ).fetchone()
         if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+            language = session.get("language", DEFAULT_LANGUAGE)
             session.clear()
+            session["language"] = language
             session["user_id"] = user["id"]
             session["username"] = user["username"]
             nxt = request.args.get("next")
@@ -291,7 +757,9 @@ def login():
 
 @app.route("/logout")
 def logout():
+    language = session.get("language", DEFAULT_LANGUAGE)
     session.clear()
+    session["language"] = language
     flash("You have been logged out.", "info")
     return redirect(url_for("index"))
 
@@ -312,7 +780,97 @@ def dashboard():
         "SELECT incident_type, COUNT(*) AS n FROM incidents GROUP BY incident_type ORDER BY n DESC"
     ).fetchall()
     recent = db.execute("SELECT * FROM incidents ORDER BY id DESC LIMIT 5").fetchall()
-    return render_template("dashboard.html", stats=stats, by_type=by_type, recent=recent)
+    map_incidents = [
+        dict(r) for r in db.execute(
+            """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
+                      priority, status, reporter_name, contact, created_at
+               FROM incidents
+               WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND status NOT IN ('Resolved', 'Closed')
+               ORDER BY id DESC LIMIT 60"""
+        ).fetchall()
+    ]
+    advisories = db.execute("SELECT * FROM advisories ORDER BY id DESC LIMIT 5").fetchall()
+    return render_template(
+        "dashboard.html", stats=stats, by_type=by_type, recent=recent,
+        map_incidents=map_incidents, advisories=advisories,
+    )
+
+
+@app.route("/admin/advisory", methods=["POST"])
+@login_required
+def admin_advisory():
+    action = request.form.get("action")
+    db = get_db()
+    if action == "dismiss":
+        db.execute("UPDATE advisories SET is_active = 0")
+        db.commit()
+        flash("Advisory cleared.", "info")
+    else:
+        message = request.form.get("message", "").strip()
+        level = request.form.get("level", "warning")
+        if message:
+            db.execute("UPDATE advisories SET is_active = 0")
+            db.execute(
+                "INSERT INTO advisories (message, level, is_active, created_at) VALUES (?, ?, 1, ?)",
+                (message, level, now())
+            )
+            db.commit()
+            flash("Emergency advisory published.", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/admin/export/incidents.csv")
+@login_required
+def export_incidents_csv():
+    db = get_db()
+    rows = db.execute("SELECT * FROM incidents ORDER BY id DESC").fetchall()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "ID", "Reference Code", "Date Filed", "Incident Type", "Purok", "Address",
+        "Reporter Name", "Contact", "Priority", "Status", "Assigned To",
+        "Latitude", "Longitude", "Admin Notes", "Last Updated"
+    ])
+    for r in rows:
+        writer.writerow([
+            r["id"], r["ref_code"], r["created_at"], r["incident_type"], r["purok"] or "",
+            r["address"] or "", r["reporter_name"], r["contact"], r["priority"],
+            r["status"], r["assigned_to"] or "", r["latitude"] or "", r["longitude"] or "",
+            r["admin_notes"] or "", r["updated_at"]
+        ])
+    csv_data = "\ufeff" + output.getvalue()
+    filename = f"saklolo_incidents_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
+@app.route("/admin/export/assistance.csv")
+@login_required
+def export_assistance_csv():
+    db = get_db()
+    rows = db.execute("SELECT * FROM assistance_requests ORDER BY id DESC").fetchall()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "ID", "Reference Code", "Date Filed", "Resident Name", "Contact", "Purok",
+        "Household Members", "Assistance Type", "Reason", "Status", "Admin Notes", "Last Updated"
+    ])
+    for r in rows:
+        writer.writerow([
+            r["id"], r["ref_code"], r["created_at"], r["resident_name"], r["contact"],
+            r["purok"] or "", r["household_members"] or 1, r["assistance_type"],
+            r["reason"] or "", r["status"], r["admin_notes"] or "", r["updated_at"]
+        ])
+    csv_data = "\ufeff" + output.getvalue()
+    filename = f"saklolo_assistance_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
 
 
 @app.route("/admin/incidents")
@@ -352,12 +910,21 @@ def incident_detail(incident_id):
         f = request.form
         status = f.get("status") if f.get("status") in INCIDENT_STATUSES else row["status"]
         priority = f.get("priority") if f.get("priority") in PRIORITIES else row["priority"]
+        changed_at = now()
         db.execute(
             """UPDATE incidents SET status=?, priority=?, assigned_to=?, admin_notes=?, updated_at=?
                WHERE id=?""",
             (status, priority, f.get("assigned_to", "").strip(),
-             f.get("admin_notes", "").strip(), now(), incident_id),
+             f.get("admin_notes", "").strip(), changed_at, incident_id),
         )
+        if status != row["status"]:
+            db.execute(
+                """INSERT INTO status_history
+                   (record_type, record_id, status, note, changed_at)
+                   VALUES (?,?,?,?,?)""",
+                ("incident", incident_id, status, "Status updated by barangay staff", changed_at),
+            )
+            send_sms(row["contact"], f"Saklolo: Status for report {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
         db.commit()
         flash("Incident updated.", "success")
         return redirect(url_for("incident_detail", incident_id=incident_id))
@@ -368,13 +935,38 @@ def incident_detail(incident_id):
 @app.route("/admin/incidents/<ref_code>/photo")
 @login_required
 def incident_photo(ref_code):
-    row = get_db().execute(
+    db = get_db()
+    # 1. Check persistent incident_photos table in database
+    try:
+        photo_row = db.execute(
+            "SELECT * FROM incident_photos WHERE ref_code = ?",
+            (ref_code.upper(),),
+        ).fetchone()
+        if photo_row:
+            if photo_row.get("cloudinary_url"):
+                return redirect(photo_row["cloudinary_url"])
+            if photo_row.get("photo_data"):
+                raw_bytes = bytes(photo_row["photo_data"])
+                mime = photo_row.get("mime_type") or "image/jpeg"
+                return Response(
+                    raw_bytes,
+                    mimetype=mime,
+                    headers={"Cache-Control": "public, max-age=86400"},
+                )
+    except Exception as e:
+        print(f"[Photo Lookup Warning]: {e}")
+
+    # 2. Fallback to local disk file if present
+    row = db.execute(
         "SELECT image_filename FROM incidents WHERE ref_code = ?",
         (ref_code.upper(),),
     ).fetchone()
-    if not row or not row["image_filename"]:
-        abort(404)
-    return send_from_directory(UPLOAD_DIR, row["image_filename"])
+    if row and row.get("image_filename"):
+        file_path = os.path.join(UPLOAD_DIR, row["image_filename"])
+        if os.path.exists(file_path):
+            return send_from_directory(UPLOAD_DIR, row["image_filename"])
+
+    abort(404)
 
 
 @app.route("/admin/assistance")
@@ -391,13 +983,41 @@ def assistance_update(req_id):
     if status not in ASSISTANCE_STATUSES:
         abort(400)
     db = get_db()
+    row = db.execute(
+        "SELECT * FROM assistance_requests WHERE id = ?", (req_id,)
+    ).fetchone()
+    if not row:
+        abort(404)
+    changed_at = now()
     db.execute(
         "UPDATE assistance_requests SET status=?, admin_notes=?, updated_at=? WHERE id=?",
-        (status, request.form.get("admin_notes", "").strip(), now(), req_id),
+        (status, request.form.get("admin_notes", "").strip(), changed_at, req_id),
     )
+    if status != row["status"]:
+        db.execute(
+            """INSERT INTO status_history
+               (record_type, record_id, status, note, changed_at)
+               VALUES (?,?,?,?,?)""",
+            ("assistance", req_id, status, "Status updated by barangay staff", changed_at),
+        )
+        send_sms(row["contact"], f"Saklolo: Aid request {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
     db.commit()
     flash("Assistance request updated.", "success")
     return redirect(url_for("assistance_list"))
+
+
+@app.route("/api/map/incidents")
+@login_required
+def api_map_incidents():
+    db = get_db()
+    rows = db.execute(
+        """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
+                  priority, status, reporter_name, contact, created_at
+           FROM incidents
+           WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+           ORDER BY id DESC LIMIT 100"""
+    ).fetchall()
+    return jsonify([dict(r) for r in rows])
 
 
 # ---- JSON API (for maps, mobile apps, future integrations) ---------------
@@ -409,6 +1029,45 @@ def api_health():
 @app.route("/sw.js")
 def service_worker():
     return send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
+
+
+@app.route("/manifest.webmanifest")
+def web_manifest():
+    logo_type = mimetypes.guess_type(BRAND_LOGO)[0] or "image/svg+xml"
+    icons = [
+        {
+            "src": url_for("static", filename="icons/app-192.png"),
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable",
+        },
+        {
+            "src": url_for("static", filename="icons/app-512.png"),
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable",
+        },
+    ]
+    if BRAND_LOGO:
+        icons.insert(0, {
+            "src": url_for("static", filename=BRAND_LOGO),
+            "sizes": "any",
+            "type": logo_type,
+            "purpose": "any",
+        })
+    response = jsonify({
+        "name": f"Saklolo — {BARANGAY_NAME} Emergency & Assistance",
+        "short_name": "Saklolo",
+        "description": "Report emergencies, request assistance, and contact emergency services at saklolo.ph.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#f3f6fa",
+        "theme_color": BRAND_PRIMARY,
+        "icons": icons,
+    })
+    response.headers["Content-Type"] = "application/manifest+json"
+    return response
 
 
 @app.route("/api/incidents")

@@ -1,52 +1,90 @@
 {% extends "base.html" %}
 {% block title %}{{ r['ref_code'] }}{% endblock %}
 {% block content %}
-<p><a class="back-link" href="{{ url_for('incidents') }}"><span aria-hidden="true">←</span> All incidents</a></p>
+<p>
+  <a class="back-link" href="{{ url_for('incidents') }}">
+    <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd"/></svg>
+    {{ tr("All incidents") }}
+  </a>
+</p>
+
 <header class="page-heading heading-with-action incident-heading">
-  <div><p class="eyebrow">INCIDENT REPORT</p><h1>{{ r['ref_code'] }}</h1><p>{{ r['incident_type'] }} <span class="detail-separator">·</span> Filed {{ r['created_at'] }}</p></div>
-  <span class="badge badge-large s-{{ r['status']|lower }}">{{ r['status'] }}</span>
+  <div>
+    <p class="eyebrow">{{ tr("INCIDENT REPORT") }}</p>
+    <h1>{{ r['ref_code'] }}</h1>
+    <p>{{ tr(r['incident_type']) }} <span class="detail-separator">·</span> {{ tr("Filed") }} {{ r['created_at'] }}</p>
+  </div>
+  <span class="badge badge-large s-{{ r['status']|lower }}">{{ tr(r['status']) }}</span>
 </header>
 
 <div class="grid-2">
   <section class="card">
-    <div class="card-heading"><div><p class="eyebrow">RESIDENT SUBMISSION</p><h2>Report details</h2></div></div>
-    <p><strong>Type:</strong> {{ r['incident_type'] }}</p>
-    <p><strong>Reporter:</strong> {{ r['reporter_name'] }}<br><a class="phone-link" href="tel:{{ r['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">☎ {{ r['contact'] }} · call resident</a></p>
-    <p><strong>Location:</strong> {{ r['purok'] }}{% if r['address'] %} · {{ r['address'] }}{% endif %}</p>
+    <div class="card-heading">
+      <div>
+        <p class="eyebrow">{{ tr("RESIDENT SUBMISSION") }}</p>
+        <h2>{{ tr("Report details") }}</h2>
+      </div>
+    </div>
+    <p><strong>{{ tr("Type") }}:</strong> {{ tr(r['incident_type']) }}</p>
+    <p>
+      <strong>{{ tr("Reporter:") }}</strong> {{ r['reporter_name'] }}<br>
+      <a class="phone-link" href="tel:{{ r['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}" style="display: inline-flex; align-items: center; gap: .35rem; margin-top: .25rem;">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+        {{ r['contact'] }} · {{ tr("call resident") }}
+      </a>
+    </p>
+    <p><strong>{{ tr("Location:") }}</strong> {{ r['purok'] }}{% if r['address'] %} · {{ r['address'] }}{% endif %}</p>
     {% if r['latitude'] and r['longitude'] %}
-      <p><a target="_blank" rel="noopener"
-         href="https://www.openstreetmap.org/?mlat={{ r['latitude'] }}&mlon={{ r['longitude'] }}#map=18/{{ r['latitude'] }}/{{ r['longitude'] }}">
-         📍 View on map</a></p>
+      <p>
+        <a class="text-link" target="_blank" rel="noopener"
+           href="https://www.openstreetmap.org/?mlat={{ r['latitude'] }}&mlon={{ r['longitude'] }}#map=18/{{ r['latitude'] }}/{{ r['longitude'] }}">
+           <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
+           {{ tr("View on map") }} ({{ r['latitude']|round(5) }}, {{ r['longitude']|round(5) }})
+        </a>
+      </p>
     {% endif %}
     {% if r['image_filename'] %}
-      <a href="{{ url_for('incident_photo', ref_code=r['ref_code']) }}" target="_blank" rel="noopener">
-        <img class="incident-photo" src="{{ url_for('incident_photo', ref_code=r['ref_code']) }}" alt="Photo attached to this incident">
-      </a>
+      <div style="margin: .85rem 0;">
+        <a href="{{ url_for('incident_photo', ref_code=r['ref_code']) }}" target="_blank" rel="noopener">
+          <img class="incident-photo" src="{{ url_for('incident_photo', ref_code=r['ref_code']) }}" alt="Photo attached to this incident">
+        </a>
+      </div>
     {% endif %}
-    <div class="report-description"><strong>Description</strong><p>{{ r['description'] or 'No description provided.' }}</p></div>
-    <p class="muted">Last updated {{ r['updated_at'] }}</p>
+    <div class="report-description">
+      <strong>{{ tr("Description") }}</strong>
+      <p>{{ r['description'] or tr('No description provided.') }}</p>
+    </div>
+    <p class="muted" style="margin-top: .75rem;">{{ tr("Last updated") }} {{ r['updated_at'] }}</p>
   </section>
 
   <section class="card">
-    <div class="card-heading"><div><p class="eyebrow">STAFF ACTION</p><h2>Update incident</h2></div></div>
+    <div class="card-heading">
+      <div>
+        <p class="eyebrow">{{ tr("STAFF ACTION") }}</p>
+        <h2>{{ tr("Update incident") }}</h2>
+      </div>
+    </div>
     <form method="post" class="form staff-update-form">
-      <label>Status
+      <label>{{ tr("Status") }}
         <select name="status">
-          {% for s in statuses %}<option {{ 'selected' if r['status']==s }}>{{ s }}</option>{% endfor %}
+          {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if r['status']==s }}>{{ tr(s) }}</option>{% endfor %}
         </select>
       </label>
-      <label>Priority
+      <label>{{ tr("Priority") }}
         <select name="priority">
-          {% for p in priorities %}<option {{ 'selected' if r['priority']==p }}>{{ p }}</option>{% endfor %}
+          {% for p in priorities %}<option value="{{ p }}" {{ 'selected' if r['priority']==p }}>{{ tr(p) }}</option>{% endfor %}
         </select>
       </label>
-      <label>Assigned to
-        <input name="assigned_to" value="{{ r['assigned_to'] or '' }}" placeholder="Tanod / responder name">
+      <label>{{ tr("Assigned to") }}
+        <input name="assigned_to" value="{{ r['assigned_to'] or '' }}" placeholder="{{ tr('Tanod / responder name') }}">
       </label>
-      <label>Notes (visible to the resident when tracking)
-        <textarea name="admin_notes" rows="3">{{ r['admin_notes'] or '' }}</textarea>
+      <label>{{ tr("Notes (visible to the resident when tracking)") }}
+        <textarea name="admin_notes" rows="4" placeholder="{{ tr('Add updates, actions taken, or instructions for the resident...') }}">{{ r['admin_notes'] or '' }}</textarea>
       </label>
-      <button class="btn btn-primary" type="submit">Save changes</button>
+      <button class="btn btn-primary btn-lg" type="submit">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+        <strong>{{ tr("Save changes") }}</strong>
+      </button>
     </form>
   </section>
 </div>

@@ -1,39 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Incidents{% endblock %}
+{% block title %}{{ tr("Incident reports") }}{% endblock %}
 {% block content %}
 <header class="page-heading heading-with-action">
-  <div><p class="eyebrow">RESPONSE MANAGEMENT</p><h1>Incident reports</h1><p>Search incoming reports and filter by current response status.</p></div>
-  <a class="btn btn-call" href="tel:911">☎ Call 911</a>
+  <div>
+    <p class="eyebrow">{{ tr("RESPONSE MANAGEMENT") }}</p>
+    <h1>{{ tr("Incident reports") }}</h1>
+    <p>{{ tr("Search incoming reports and filter by current response status.") }}</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('export_incidents_csv') }}" download title="{{ tr('Export incidents to CSV') }}">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+      {{ tr("Export to CSV") }}
+    </a>
+    <a class="btn btn-call" href="tel:911">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+      <strong>{{ tr("Call 911") }}</strong>
+    </a>
+  </div>
 </header>
+
 <form class="card form inline search-form" method="get" action="{{ url_for('incidents') }}">
   {% if current %}<input type="hidden" name="status" value="{{ current }}">{% endif %}
-  <label class="search-label">Search reports
-    <input type="search" name="q" value="{{ query }}" placeholder="Reference, type, purok, reporter, contact">
+  <label class="search-label">{{ tr("Search reports") }}
+    <input type="search" name="q" value="{{ query }}" placeholder="{{ tr('Reference, type, purok, reporter, contact') }}" autocomplete="off">
   </label>
-  <button class="btn btn-primary" type="submit">Search</button>
-  {% if query %}<a class="btn btn-outline" href="{{ url_for('incidents', status=current) }}">Clear</a>{% endif %}
+  <button class="btn btn-primary" type="submit">
+    <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+    {{ tr("Search") }}
+  </button>
+  {% if query %}<a class="btn btn-outline" href="{{ url_for('incidents', status=current) }}">{{ tr("Clear") }}</a>{% endif %}
 </form>
-<p class="filters">
-  <a class="btn btn-sm {{ 'btn-primary' if not current else 'btn-outline' }}" href="{{ url_for('incidents', q=query) }}">All</a>
+
+<div class="filters">
+  <a class="btn btn-sm {{ 'btn-primary' if not current else 'btn-outline' }}" href="{{ url_for('incidents', q=query) }}">{{ tr("All") }}</a>
   {% for s in statuses %}
     <a class="btn btn-sm {{ 'btn-primary' if current == s else 'btn-outline' }}"
-       href="{{ url_for('incidents', status=s, q=query) }}">{{ s }}</a>
+       href="{{ url_for('incidents', status=s, q=query) }}">{{ tr(s) }}</a>
   {% endfor %}
-</p>
+</div>
+
 <section class="card">
   <div class="table-wrap">
     <table>
-      <tr><th>Ref</th><th>Type</th><th>Purok</th><th>Priority</th><th>Status</th><th>Filed</th></tr>
-      {% for r in rows %}
-      <tr>
-        <td><a href="{{ url_for('incident_detail', incident_id=r['id']) }}">{{ r['ref_code'] }}</a></td>
-        <td>{{ r['incident_type'] }}</td>
-        <td>{{ r['purok'] }}</td>
-        <td>{{ r['priority'] }}</td>
-        <td><span class="badge s-{{ r['status']|lower }}">{{ r['status'] }}</span></td>
-        <td>{{ r['created_at'] }}</td>
-      </tr>
-      {% else %}<tr><td colspan="6" class="muted">No matching incidents.</td></tr>{% endfor %}
+      <thead>
+        <tr>
+          <th>{{ tr("Reference") }}</th>
+          <th>{{ tr("Type") }}</th>
+          <th>{{ tr("Purok") }}</th>
+          <th>{{ tr("Priority") }}</th>
+          <th>{{ tr("Status") }}</th>
+          <th>{{ tr("Filed") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><a class="table-link" href="{{ url_for('incident_detail', incident_id=r['id']) }}"><strong>{{ r['ref_code'] }}</strong></a></td>
+          <td>{{ tr(r['incident_type']) }}</td>
+          <td>{{ r['purok'] }}</td>
+          <td>
+            <span class="badge {% if r['priority'] == 'Critical' %}s-reported{% elif r['priority'] == 'High' %}s-acknowledged{% else %}s-denied{% endif %}">
+              {{ tr(r['priority']) }}
+            </span>
+          </td>
+          <td><span class="badge s-{{ r['status']|lower }}">{{ tr(r['status']) }}</span></td>
+          <td style="font-variant-numeric: tabular-nums;">{{ r['created_at'] }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty-state">{{ tr("No matching incidents.") }}</td></tr>
+        {% endfor %}
+      </tbody>
     </table>
   </div>
 </section>

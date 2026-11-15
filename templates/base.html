@@ -1,51 +1,119 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ language }}" style="--brand-primary: {{ brand_primary }}; --brand-secondary: {{ brand_secondary }}; --brand-accent: {{ brand_accent }};">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10233f">
+  <meta name="theme-color" content="{{ brand_primary }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>{% block title %}{{ barangay_name }}{% endblock %} · Emergency Response</title>
-  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <title>{% block title %}{{ barangay_name }}{% endblock %} · Saklolo</title>
+  <link rel="manifest" href="{{ url_for('web_manifest') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/app-192.png') }}">
   <link rel="icon" href="{{ url_for('static', filename='icons/app.svg') }}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>
+    (function() {
+      var saved = localStorage.getItem('saklolo-theme');
+      if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
 </head>
 <body>
-<a class="skip-link" href="#main-content">Skip to content</a>
+<a class="skip-link" href="#main-content">{{ tr("Skip to content") }}</a>
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="{{ url_for('index') }}">
-      <span class="brand-mark"><img src="{{ url_for('static', filename='icons/app.svg') }}" alt=""></span>
-      <span class="brand-copy"><strong>{{ barangay_name }}</strong><small>Emergency response &amp; assistance</small></span>
+    <a class="brand" href="{{ url_for('index') }}" aria-label="{{ barangay_name }} Home">
+      <span class="brand-mark">
+        <img src="{{ url_for('static', filename=brand_logo) }}" alt="" width="36" height="36">
+      </span>
+      <span class="brand-copy">
+        <strong>{{ barangay_name }}</strong>
+        <small>Saklolo · {{ tr("Emergency response & assistance") }}</small>
+      </span>
     </a>
-    <button class="menu-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">
-      <span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>Menu</span>
+    <button class="menu-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="{{ tr('Menu') }}">
+      <span class="menu-icon" aria-hidden="true">
+        <i></i><i></i><i></i>
+      </span>
+      <span class="menu-label">{{ tr("Menu") }}</span>
     </button>
-    <nav class="main-nav" id="main-nav" aria-label="Main navigation">
-      <a class="{{ 'is-active' if request.endpoint == 'report' else '' }}" href="{{ url_for('report') }}">Report</a>
-      <a class="{{ 'is-active' if request.endpoint == 'assistance' else '' }}" href="{{ url_for('assistance') }}">Request aid</a>
-      <a class="{{ 'is-active' if request.endpoint == 'track' else '' }}" href="{{ url_for('track') }}">Track</a>
-      {% if current_user %}
-        <a class="{{ 'is-active' if request.endpoint in ['dashboard', 'incidents', 'incident_detail', 'incident_photo', 'assistance_list'] else '' }}" href="{{ url_for('dashboard') }}">Dashboard</a>
-        <a href="{{ url_for('logout') }}">Sign out</a>
-      {% else %}
-        <a class="{{ 'is-active' if request.endpoint == 'login' else '' }}" href="{{ url_for('login') }}">Staff login</a>
-      {% endif %}
-      <button class="btn btn-outline btn-sm install-button" id="install-app" type="button" hidden>Install app</button>
-      <a class="btn btn-call btn-sm nav-emergency" href="tel:911" aria-label="Call emergency number 911">
-        <span aria-hidden="true">☎</span> Call 911
-      </a>
+    <nav class="main-nav" id="main-nav" aria-label="{{ tr('Main navigation') }}">
+      <div class="nav-links">
+        <a class="nav-link {{ 'is-active' if request.endpoint == 'report' else '' }}" href="{{ url_for('report') }}">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+          {{ tr("Report") }}
+        </a>
+        <a class="nav-link {{ 'is-active' if request.endpoint == 'assistance' else '' }}" href="{{ url_for('assistance') }}">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M10 3.5a1.5 1.5 0 011.5 1.5v3.5H15a1.5 1.5 0 010 3h-3.5V15a1.5 1.5 0 01-3 0v-3.5H5a1.5 1.5 0 010-3h3.5V5A1.5 1.5 0 0110 3.5z"/></svg>
+          {{ tr("Request aid") }}
+        </a>
+        <a class="nav-link {{ 'is-active' if request.endpoint == 'track' else '' }}" href="{{ url_for('track') }}">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+          {{ tr("Track") }}
+        </a>
+        {% if current_user %}
+          <a class="nav-link {{ 'is-active' if request.endpoint in ['dashboard', 'incidents', 'incident_detail', 'incident_photo', 'assistance_list'] else '' }}" href="{{ url_for('dashboard') }}">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"/><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z"/></svg>
+            {{ tr("Dashboard") }}
+          </a>
+          <a class="nav-link nav-signout" href="{{ url_for('logout') }}">{{ tr("Sign out") }}</a>
+        {% else %}
+          <a class="nav-link {{ 'is-active' if request.endpoint == 'login' else '' }}" href="{{ url_for('login') }}">
+            <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+            {{ tr("Staff login") }}
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="nav-actions">
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="{{ tr('Toggle theme') }}" title="{{ tr('Toggle theme') }}">
+          <svg class="sun-icon" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/></svg>
+          <svg class="moon-icon" viewBox="0 0 20 20" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm install-button" id="install-app" type="button" hidden>
+          <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+          {{ tr("Install app") }}
+        </button>
+        <a class="language-switch" href="{{ url_for('set_language', language='fil' if language == 'en' else 'en', next=request.full_path) }}" aria-label="{{ tr('Switch to Filipino') if language == 'en' else tr('Switch to English') }}">
+          <span class="lang-globe" aria-hidden="true">🌐</span>
+          <span>{{ "Filipino" if language == "en" else "English" }}</span>
+        </a>
+        <a class="btn btn-emergency btn-sm nav-emergency" href="tel:911" aria-label="{{ tr('Call 911') }}">
+          <span class="emergency-pulse" aria-hidden="true"></span>
+          <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+          <strong>{{ tr("Call 911") }}</strong>
+        </a>
+      </div>
     </nav>
   </div>
 </header>
 
+{% if active_advisory %}
+<aside class="advisory-banner advisory-level-{{ active_advisory['level'] }}" id="active-advisory-banner" role="region" aria-label="{{ tr('Emergency Advisory') }}">
+  <div class="advisory-content">
+    <span class="advisory-icon" aria-hidden="true">
+      {% if active_advisory['level'] == 'danger' %}🚨{% elif active_advisory['level'] == 'warning' %}⚠️{% else %}📢{% endif %}
+    </span>
+    <span><strong>{{ tr("EMERGENCY ADVISORY") }}:</strong> {{ active_advisory['message'] }}</span>
+  </div>
+  <button type="button" class="advisory-dismiss" id="advisory-dismiss" aria-label="{{ tr('Dismiss advisory') }}">&times;</button>
+</aside>
+{% endif %}
+
 <main class="container" id="main-content">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in messages %}
-      <div class="flash {{ cat }}">{{ msg }}</div>
+      <div class="flash {{ cat }}" role="alert">
+        <span class="flash-icon" aria-hidden="true">
+          {% if cat == 'success' %}✓{% elif cat == 'danger' %}!{% elif cat == 'warning' %}⚠{% else %}ℹ{% endif %}
+        </span>
+        <div class="flash-text">{{ tr(msg) }}</div>
+      </div>
     {% endfor %}
   {% endwith %}
   {% block content %}{% endblock %}
@@ -53,14 +121,36 @@
 
 <footer class="footer">
   <div class="footer-inner">
-    <div>
-      <strong>{{ barangay_name }}</strong>
-      <p>Emergency response &amp; community assistance</p>
+    <div class="footer-brand">
+      <div class="footer-logo-wrap">
+        <span class="brand-mark brand-mark-sm"><img src="{{ url_for('static', filename=brand_logo) }}" alt=""></span>
+        <div>
+          <strong>{{ barangay_name }}</strong>
+          <p>{{ tr("Emergency response & community assistance") }}</p>
+        </div>
+      </div>
+      <p class="footer-desc">{{ tr("A digital service providing residents with instant access to emergency reporting, relief assistance, and 24/7 hotline communication.") }}</p>
     </div>
-    <a class="footer-emergency" href="tel:911"><span aria-hidden="true">☎</span><span><small>For life-threatening emergencies</small><strong>Call 911</strong></span></a>
-    <p class="footer-note">This website supports reporting and requests. It does not replace emergency services.</p>
+    
+    <div class="footer-cta">
+      <a class="footer-emergency" href="tel:911">
+        <span class="footer-emergency-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="22" height="22"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+        </span>
+        <span>
+          <small>{{ tr("For life-threatening emergencies") }}</small>
+          <strong>{{ tr("Dial 911 Immediately") }}</strong>
+        </span>
+      </a>
+    </div>
+
+    <div class="footer-note">
+      <p>{{ tr("This website supports reporting and requests. It does not replace emergency services.") }}</p>
+      <span class="footer-copy">&copy; {{ barangay_name }} · Saklolo — saklolo.ph</span>
+    </div>
   </div>
 </footer>
+
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -101,6 +191,30 @@ installButton.addEventListener("click", async () => {
 window.addEventListener("appinstalled", () => {
   installButton.hidden = true;
 });
+
+// Theme toggle
+const themeToggle = document.getElementById("theme-toggle");
+if (themeToggle) {
+  themeToggle.addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    if (isDark) {
+      document.documentElement.removeAttribute("data-theme");
+      localStorage.setItem("saklolo-theme", "light");
+    } else {
+      document.documentElement.setAttribute("data-theme", "dark");
+      localStorage.setItem("saklolo-theme", "dark");
+    }
+  });
+}
+
+// Advisory banner dismiss
+const advisoryBanner = document.getElementById("active-advisory-banner");
+const advisoryDismiss = document.getElementById("advisory-dismiss");
+if (advisoryBanner && advisoryDismiss) {
+  advisoryDismiss.addEventListener("click", () => {
+    advisoryBanner.style.display = "none";
+  });
+}
 </script>
 </body>
 </html>

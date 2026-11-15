@@ -1,33 +1,63 @@
 {% extends "base.html" %}
-{% block title %}Assistance Requests{% endblock %}
+{% block title %}{{ tr("Assistance requests") }}{% endblock %}
 {% block content %}
-<header class="page-heading">
-  <p class="eyebrow">COMMUNITY SUPPORT</p>
-  <h1>Assistance requests</h1>
-  <p>Review resident requests and record decisions or follow-up notes.</p>
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">{{ tr("COMMUNITY SUPPORT") }}</p>
+    <h1>{{ tr("Assistance requests") }}</h1>
+    <p>{{ tr("Review resident requests and record decisions or follow-up notes.") }}</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('export_assistance_csv') }}" download title="{{ tr('Export assistance requests to CSV') }}">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+      {{ tr("Export to CSV") }}
+    </a>
+  </div>
 </header>
 <section class="card">
-  <div class="table-wrap"><table>
-    <thead><tr><th>Reference</th><th>Resident</th><th>Type</th><th>Purok</th><th>Members</th><th>Details</th><th>Status / notes</th></tr></thead>
-    <tbody>{% for r in rows %}
-      <tr>
-        <td><strong>{{ r['ref_code'] }}</strong></td>
-        <td>{{ r['resident_name'] }}<br><a class="muted phone-link" href="tel:{{ r['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}">{{ r['contact'] }} · call</a></td>
-        <td>{{ r['assistance_type'] }}</td>
-        <td>{{ r['purok'] }}</td>
-        <td>{{ r['household_members'] }}</td>
-        <td>{{ r['reason'] or '—' }}</td>
-        <td>
-          <form method="post" action="{{ url_for('assistance_update', req_id=r['id']) }}" class="form inline assistance-update">
-            <select name="status" aria-label="Status for {{ r['ref_code'] }}">
-              {% for s in statuses %}<option {{ 'selected' if r['status']==s }}>{{ s }}</option>{% endfor %}
-            </select>
-            <input name="admin_notes" value="{{ r['admin_notes'] or '' }}" placeholder="Add a note" aria-label="Note for {{ r['ref_code'] }}">
-            <button class="btn btn-sm btn-primary" type="submit">Save</button>
-          </form>
-        </td>
-      </tr>
-    {% else %}<tr><td colspan="7" class="empty-state">No assistance requests yet.</td></tr>{% endfor %}</tbody>
-  </table></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ tr("Reference") }}</th>
+          <th>{{ tr("Resident") }}</th>
+          <th>{{ tr("Type") }}</th>
+          <th>{{ tr("Purok") }}</th>
+          <th>{{ tr("Members") }}</th>
+          <th>{{ tr("Details") }}</th>
+          <th>{{ tr("Status / notes") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><strong style="color: var(--navy);">{{ r['ref_code'] }}</strong></td>
+            <td>
+              <div style="font-weight: 700; color: var(--navy);">{{ r['resident_name'] }}</div>
+              <a class="phone-link" href="tel:{{ r['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}" style="display: inline-flex; align-items: center; gap: .25rem; margin-top: .15rem;">
+                <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>
+                {{ r['contact'] }}
+              </a>
+            </td>
+            <td>{{ tr(r['assistance_type']) }}</td>
+            <td>{{ r['purok'] }}</td>
+            <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ r['household_members'] }}</td>
+            <td><div style="max-width: 260px; font-size: .82rem; line-height: 1.4;">{{ r['reason'] or '—' }}</div></td>
+            <td>
+              <form method="post" action="{{ url_for('assistance_update', req_id=r['id']) }}" class="form inline assistance-update">
+                <select name="status" aria-label="{{ tr('Status') }} for {{ r['ref_code'] }}">
+                  {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if r['status']==s }}>{{ tr(s) }}</option>{% endfor %}
+                </select>
+                <input name="admin_notes" value="{{ r['admin_notes'] or '' }}" placeholder="{{ tr('Add a note') }}" aria-label="{{ tr('Note') }} {{ r['ref_code'] }}">
+                <button class="btn btn-sm btn-primary" type="submit">{{ tr("Save") }}</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="empty-state">{{ tr("No assistance requests yet.") }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 {% endblock %}
