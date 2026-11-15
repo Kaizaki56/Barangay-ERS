@@ -269,6 +269,21 @@ FILIPINO = {
     "Medium priority": "Katamtamang priyoridad",
     "Low priority": "Mababang priyoridad",
     "Click marker to inspect and respond": "Pindutin ang marka upang suriin at tumugon",
+    "Have a reference code? Enter here...": "May reference code? Ilagay rito...",
+    "Reporter": "Nag-ulat",
+    "Incident": "Insidente",
+    "Location & Photo": "Lokasyon at Larawan",
+    "Resident Details": "Mga Detalye ng Residente",
+    "Assistance Request": "Kahilingan sa Tulong",
+    "Systems Operational": "Aktibo ang Lahat ng Sistema",
+    "Live Dispatch Station": "Estasyon ng Pagtugon",
+    "Audio Alert: ON": "Tunog ng Alerto: BUKAS",
+    "Toggle audio chime for emergencies": "I-on/off ang tunog ng alerto",
+    "Water is rising": "Tumaas ang baha",
+    "Condition worsened": "Lumalala ang kalagayan",
+    "Fire spreading": "Kumakalat ang apoy",
+    "Responders arrived": "Dumating na ang responders",
+    "Evacuated safely": "Ligtas na lumikas",
 }
 
 

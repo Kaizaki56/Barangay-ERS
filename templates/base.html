@@ -6,7 +6,7 @@
   <meta name="theme-color" content="{{ brand_primary }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>{% block title %}{{ barangay_name }}{% endblock %} · Saklolo</title>
+  <title>{% block title %}{{ barangay_name }}{% endblock %} · {{ tr("Emergency response & assistance") }}</title>
   <link rel="manifest" href="{{ url_for('web_manifest') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/app-192.png') }}">
   <link rel="icon" href="{{ url_for('static', filename='icons/app.svg') }}" type="image/svg+xml">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script>
     (function() {
-      var saved = localStorage.getItem('saklolo-theme');
+      var saved = localStorage.getItem('app-theme') || localStorage.getItem('beras-theme');
       if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
         document.documentElement.setAttribute('data-theme', 'dark');
       }
@@ -32,8 +32,8 @@
         <img src="{{ url_for('static', filename=brand_logo) }}" alt="" width="36" height="36">
       </span>
       <span class="brand-copy">
-        <strong>{{ barangay_name }}</strong>
-        <small>Saklolo · {{ tr("Emergency response & assistance") }}</small>
+        <strong>{{ barangay_name }} <span class="brand-badge">24/7</span></strong>
+        <small>{{ tr("Emergency response & assistance") }}</small>
       </span>
     </a>
     <button class="menu-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="{{ tr('Menu') }}">
@@ -145,8 +145,12 @@
     </div>
 
     <div class="footer-note">
+      <div style="display: inline-flex; align-items: center; gap: .45rem; font-size: .8rem; font-weight: 700; color: #10b981; margin-bottom: .45rem;">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>{{ tr("Systems Operational") }} · 24/7 Dispatch</span>
+      </div>
       <p>{{ tr("This website supports reporting and requests. It does not replace emergency services.") }}</p>
-      <span class="footer-copy">&copy; {{ barangay_name }} · Saklolo — saklolo.ph</span>
+      <span class="footer-copy">&copy; {{ barangay_name }} · {{ tr("Official Public Safety Portal") }}</span>
     </div>
   </div>
 </footer>
@@ -199,10 +203,10 @@ if (themeToggle) {
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     if (isDark) {
       document.documentElement.removeAttribute("data-theme");
-      localStorage.setItem("saklolo-theme", "light");
+      localStorage.setItem("app-theme", "light");
     } else {
       document.documentElement.setAttribute("data-theme", "dark");
-      localStorage.setItem("saklolo-theme", "dark");
+      localStorage.setItem("app-theme", "dark");
     }
   });
 }

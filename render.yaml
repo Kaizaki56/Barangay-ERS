@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: saklolo
+    name: barangay-ers
     env: python
     plan: free
     buildCommand: pip install -r requirements.txt
@@ -9,7 +9,7 @@ services:
     envVars:
       - key: DATABASE_URL
         fromDatabase:
-          name: saklolo-db
+          name: barangay-ers-db
           property: connectionString
       - key: SECRET_KEY
         generateValue: true
@@ -28,10 +28,10 @@ services:
       - key: BRAND_ACCENT
         value: "#b83c34"
       - key: DATABASE_PATH
-        value: saklolo.db
+        value: beras.db
 
 databases:
-  - name: saklolo-db
-    databaseName: saklolo
-    user: saklolo_user
+  - name: barangay-ers-db
+    databaseName: barangay_ers
+    user: barangay_user
     plan: free

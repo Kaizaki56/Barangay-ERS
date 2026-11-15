@@ -59,7 +59,7 @@
           <td>{{ tr(r['incident_type']) }}</td>
           <td>{{ r['purok'] }}</td>
           <td>
-            <span class="badge {% if r['priority'] == 'Critical' %}s-reported{% elif r['priority'] == 'High' %}s-acknowledged{% else %}s-denied{% endif %}">
+            <span class="badge prio-{{ r['priority']|lower }}">
               {{ tr(r['priority']) }}
             </span>
           </td>

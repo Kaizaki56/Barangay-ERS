@@ -9,6 +9,23 @@
 
 <div class="form-layout">
 <form method="post" class="card form form-card" id="incident-form" enctype="multipart/form-data">
+  <div class="form-step-bar" aria-hidden="true">
+    <div class="form-step-item is-active">
+      <span class="form-step-dot">1</span>
+      <span>{{ tr("Reporter") }}</span>
+    </div>
+    <div class="form-step-sep"></div>
+    <div class="form-step-item is-active">
+      <span class="form-step-dot">2</span>
+      <span>{{ tr("Incident") }}</span>
+    </div>
+    <div class="form-step-sep"></div>
+    <div class="form-step-item is-active">
+      <span class="form-step-dot">3</span>
+      <span>{{ tr("Location & Photo") }}</span>
+    </div>
+  </div>
+
   <fieldset class="form-section">
     <legend><span>01</span> {{ tr("Your details") }}</legend>
     <div class="form-grid">
@@ -161,7 +178,7 @@ document.getElementById('geo-btn').addEventListener('click', () => {
 
 const reportForm = document.getElementById('incident-form');
 const draftStatus = document.getElementById('draft-status');
-const draftKey = 'saklolo-report-draft';
+const draftKey = 'emergency-report-draft';
 
 function saveDraft() {
   const draft = {};

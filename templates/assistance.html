@@ -9,6 +9,18 @@
 
 <div class="form-layout">
 <form method="post" class="card form form-card">
+  <div class="form-step-bar" aria-hidden="true">
+    <div class="form-step-item is-active">
+      <span class="form-step-dot">1</span>
+      <span>{{ tr("Resident Details") }}</span>
+    </div>
+    <div class="form-step-sep"></div>
+    <div class="form-step-item is-active">
+      <span class="form-step-dot">2</span>
+      <span>{{ tr("Assistance Request") }}</span>
+    </div>
+  </div>
+
   <fieldset class="form-section">
     <legend><span>01</span> {{ tr("Your details") }}</legend>
     <div class="form-grid">

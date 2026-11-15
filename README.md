@@ -1,6 +1,6 @@
-# Saklolo — Barangay Emergency Response & Assistance System
+# Barangay Emergency Response & Assistance System (BERAS)
 
-**saklolo.ph** · Built with Python (Flask) + SQLite. Open the folder in VS Code and improve from here.
+Starter web system built with **Python (Flask) + SQLite / PostgreSQL**. Open the folder in VS Code and improve from here.
 
 ## Features
 - Residents: report an emergency (with optional GPS location), request assistance, track status by reference code

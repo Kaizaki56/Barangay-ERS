@@ -119,6 +119,15 @@
   <form action="{{ url_for('track_followup', ref_code=record['ref_code']) }}" method="post" class="followup-card">
     <h3>{{ tr("Send a follow-up or additional info") }}</h3>
     <p>{{ tr("Need to add more details, report a change in conditions, or provide new instructions for the barangay responders?") }}</p>
+    
+    <div class="quick-chips-wrap" aria-label="Quick update suggestions">
+      <button type="button" class="quick-chip" onclick="addChipText(this)">🌊 {{ tr('Water is rising') }}</button>
+      <button type="button" class="quick-chip" onclick="addChipText(this)">🚑 {{ tr('Condition worsened') }}</button>
+      <button type="button" class="quick-chip" onclick="addChipText(this)">🚒 {{ tr('Fire spreading') }}</button>
+      <button type="button" class="quick-chip" onclick="addChipText(this)">✅ {{ tr('Responders arrived') }}</button>
+      <button type="button" class="quick-chip" onclick="addChipText(this)">🏠 {{ tr('Evacuated safely') }}</button>
+    </div>
+
     <label>
       <textarea name="followup_note" rows="3" placeholder="{{ tr('e.g. Floodwater has risen to knee level; two elderly residents need evacuation...') }}" required></textarea>
     </label>
@@ -130,5 +139,19 @@
     </div>
   </form>
 </section>
+
+<script>
+function addChipText(btn) {
+  const ta = document.querySelector('textarea[name="followup_note"]');
+  if (!ta) return;
+  const text = btn.innerText.replace(/^[^\s]+\s/, '');
+  if (ta.value.trim()) {
+    ta.value += '; ' + text;
+  } else {
+    ta.value = text;
+  }
+  ta.focus();
+}
+</script>
 {% endif %}
 {% endblock %}

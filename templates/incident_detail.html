@@ -14,7 +14,10 @@
     <h1>{{ r['ref_code'] }}</h1>
     <p>{{ tr(r['incident_type']) }} <span class="detail-separator">·</span> {{ tr("Filed") }} {{ r['created_at'] }}</p>
   </div>
-  <span class="badge badge-large s-{{ r['status']|lower }}">{{ tr(r['status']) }}</span>
+  <div style="display: flex; gap: .5rem; align-items: center;">
+    <span class="badge badge-large prio-{{ r['priority']|lower }}">{{ tr(r['priority']) }}</span>
+    <span class="badge badge-large s-{{ r['status']|lower }}">{{ tr(r['status']) }}</span>
+  </div>
 </header>
 
 <div class="grid-2">

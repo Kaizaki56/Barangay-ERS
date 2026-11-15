@@ -19,13 +19,13 @@
         {{ tr("Request assistance") }}
       </a>
     </div>
-    <div class="hero-quick-track">
-      <span>{{ tr("Have a reference code?") }}</span>
-      <a href="{{ url_for('track') }}">
-        {{ tr("Track request") }}
-        <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true"><path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
-      </a>
-    </div>
+    <form action="{{ url_for('track') }}" method="get" class="hero-tracker-form">
+      <div class="hero-tracker-inner">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+        <input name="ref" placeholder="{{ tr('Have a reference code? Enter here...') }}" autocomplete="off" required>
+        <button type="submit" class="btn btn-sm btn-primary">{{ tr("Track") }}</button>
+      </div>
+    </form>
     <div class="hero-assurance">
       <span class="hero-assurance-icon" aria-hidden="true">✓</span>
       {{ tr("No account needed to submit a report or request") }}

@@ -60,7 +60,18 @@
   </div>
 </div>
 
-<section class="card" style="margin-top: 2rem;">
+<div class="dispatch-audio-bar">
+  <div style="display: flex; align-items: center; gap: .6rem;">
+    <span class="live-dot" aria-hidden="true"></span>
+    <span>{{ tr("Live Dispatch Station") }} · {{ barangay_name }}</span>
+  </div>
+  <button type="button" class="audio-toggle-btn" id="audio-alert-btn" title="{{ tr('Toggle audio chime for emergencies') }}">
+    <span id="audio-icon">🔊</span>
+    <span id="audio-btn-label">{{ tr("Audio Alert: ON") }}</span>
+  </button>
+</div>
+
+<section class="card" style="margin-top: 1.5rem;">
   <div class="card-heading">
     <div>
       <p class="eyebrow">{{ tr("GEOSPATIAL DISPATCH") }}</p>
@@ -287,6 +298,50 @@
 
   if (bounds.length > 1) {
     map.fitBounds(bounds, { padding: [35, 35] });
+  }
+})();
+
+// Dispatch Audio Alert Chime
+(function() {
+  let audioAlertEnabled = true;
+  const audioBtn = document.getElementById('audio-alert-btn');
+  const audioIcon = document.getElementById('audio-icon');
+  const audioLabel = document.getElementById('audio-btn-label');
+
+  function playDispatchChime() {
+    if (!audioAlertEnabled) return;
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.35);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (e) {}
+  }
+
+  if (audioBtn) {
+    audioBtn.addEventListener('click', () => {
+      audioAlertEnabled = !audioAlertEnabled;
+      if (audioAlertEnabled) {
+        audioBtn.classList.remove('is-muted');
+        audioIcon.textContent = '🔊';
+        audioLabel.textContent = 'Alert Sound: ON';
+        playDispatchChime();
+      } else {
+        audioBtn.classList.add('is-muted');
+        audioIcon.textContent = '🔇';
+        audioLabel.textContent = 'Alert Sound: OFF';
+      }
+    });
   }
 })();
 </script>

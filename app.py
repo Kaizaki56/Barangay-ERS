@@ -1,6 +1,5 @@
 """
-Saklolo — Barangay Emergency Response & Assistance System
-saklolo.ph
+Barangay Emergency Response & Assistance System (BERAS)
 
 Run:
     pip install -r requirements.txt
@@ -58,7 +57,7 @@ if CLOUDINARY_URL and CLOUDINARY_AVAILABLE:
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE_URL = os.environ.get("DATABASE_URL")
-DATABASE = os.path.join(BASE_DIR, os.environ.get("DATABASE_PATH", "saklolo.db"))
+DATABASE = os.path.join(BASE_DIR, os.environ.get("DATABASE_PATH", "beras.db"))
 UPLOAD_DIR = os.environ.get("UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
 
 
@@ -384,7 +383,7 @@ SCHEMA = SCHEMA_SQLITE
 SMS_ENABLED = os.environ.get("SMS_ENABLED", "false").lower() in ("true", "1", "yes")
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "semaphore").lower()
 SEMAPHORE_API_KEY = os.environ.get("SEMAPHORE_API_KEY", "")
-SEMAPHORE_SENDER_NAME = os.environ.get("SEMAPHORE_SENDER_NAME", "SAKLOLO")
+SEMAPHORE_SENDER_NAME = os.environ.get("SEMAPHORE_SENDER_NAME", "BERAS")
 
 
 def send_sms(to_number, message):
@@ -567,7 +566,7 @@ def report():
                 try:
                     upload_res = cloudinary.uploader.upload(
                         photo_bytes,
-                        folder="saklolo/incidents",
+                        folder="emergency/incidents",
                         public_id=f"{secrets.token_hex(8)}"
                     )
                     cloudinary_url = upload_res.get("secure_url")
@@ -619,11 +618,11 @@ def report():
         )
         db.commit()
         # SMS notification to resident and barangay emergency responders
-        send_sms(contact, f"Saklolo: Report received. Ref Code: {ref}. Type: {itype}. Track your status at {request.host_url}track?ref={ref}")
+        send_sms(contact, f"BERAS: Report received. Ref Code: {ref}. Type: {itype}. Track your status at {request.host_url}track?ref={ref}")
         if itype in ("Fire", "Medical Emergency", "Flood", "Accident"):
             bg_phone = os.environ.get("HOTLINE_BARANGAY")
             if bg_phone and bg_phone != "0000-000-0000":
-                send_sms(bg_phone, f"[SAKLOLO ALERT] {itype} reported in {f.get('purok')}. Ref: {ref}. Reporter: {name} ({contact})")
+                send_sms(bg_phone, f"[BERAS ALERT] {itype} reported in {f.get('purok')}. Ref: {ref}. Reporter: {name} ({contact})")
         return redirect(url_for("submitted", ref=ref, draft="report"))
     return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form={})
 
@@ -659,7 +658,7 @@ def assistance():
             ("assistance", assistance_cursor.lastrowid, "Pending", "Request submitted", submitted_at),
         )
         db.commit()
-        send_sms(contact, f"Saklolo: Assistance request received. Ref Code: {ref}. Type: {atype}. Track at {request.host_url}track?ref={ref}")
+        send_sms(contact, f"BERAS: Assistance request received. Ref Code: {ref}. Type: {atype}. Track at {request.host_url}track?ref={ref}")
         return redirect(url_for("submitted", ref=ref))
     return render_template("assistance.html", puroks=PUROKS, types=ASSISTANCE_TYPES, form={})
 
@@ -729,7 +728,7 @@ def track_followup(ref_code):
     if kind == "incident" and record["priority"] in ("Critical", "High"):
         bg_phone = os.environ.get("HOTLINE_BARANGAY")
         if bg_phone and bg_phone != "0000-000-0000":
-            send_sms(bg_phone, f"[SAKLOLO ALERT] Update on {ref_code} ({record['incident_type']}): {note[:100]}")
+            send_sms(bg_phone, f"[BERAS ALERT] Update on {ref_code} ({record['incident_type']}): {note[:100]}")
 
     flash("Your follow-up update has been recorded for responders.", "success")
     return redirect(url_for("track", ref=ref_code))
@@ -839,7 +838,7 @@ def export_incidents_csv():
             r["admin_notes"] or "", r["updated_at"]
         ])
     csv_data = "\ufeff" + output.getvalue()
-    filename = f"saklolo_incidents_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    filename = f"incidents_{datetime.now():%Y%m%d_%H%M%S}.csv"
     return Response(
         csv_data,
         mimetype="text/csv",
@@ -865,7 +864,7 @@ def export_assistance_csv():
             r["reason"] or "", r["status"], r["admin_notes"] or "", r["updated_at"]
         ])
     csv_data = "\ufeff" + output.getvalue()
-    filename = f"saklolo_assistance_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    filename = f"assistance_{datetime.now():%Y%m%d_%H%M%S}.csv"
     return Response(
         csv_data,
         mimetype="text/csv",
@@ -924,7 +923,7 @@ def incident_detail(incident_id):
                    VALUES (?,?,?,?,?)""",
                 ("incident", incident_id, status, "Status updated by barangay staff", changed_at),
             )
-            send_sms(row["contact"], f"Saklolo: Status for report {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
+            send_sms(row["contact"], f"BERAS: Status for report {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
         db.commit()
         flash("Incident updated.", "success")
         return redirect(url_for("incident_detail", incident_id=incident_id))
@@ -1000,7 +999,7 @@ def assistance_update(req_id):
                VALUES (?,?,?,?,?)""",
             ("assistance", req_id, status, "Status updated by barangay staff", changed_at),
         )
-        send_sms(row["contact"], f"Saklolo: Aid request {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
+        send_sms(row["contact"], f"BERAS: Aid request {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
     db.commit()
     flash("Assistance request updated.", "success")
     return redirect(url_for("assistance_list"))
@@ -1056,9 +1055,9 @@ def web_manifest():
             "purpose": "any",
         })
     response = jsonify({
-        "name": f"Saklolo — {BARANGAY_NAME} Emergency & Assistance",
-        "short_name": "Saklolo",
-        "description": "Report emergencies, request assistance, and contact emergency services at saklolo.ph.",
+        "name": f"{BARANGAY_NAME} Emergency Response & Assistance",
+        "short_name": "Barangay ERS",
+        "description": "Report emergencies, request assistance, and contact emergency services.",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
