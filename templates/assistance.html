@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Request Assistance{% endblock %}
+{% block content %}
+<h1>🤝 Request Assistance</h1>
+<form method="post" class="card form">
+  <label>Full name *
+    <input name="resident_name" value="{{ form.get('resident_name','') }}" required>
+  </label>
+  <label>Contact number *
+    <input name="contact" value="{{ form.get('contact','') }}" required>
+  </label>
+  <label>Purok / Zone
+    <select name="purok">
+      {% for p in puroks %}<option {{ 'selected' if form.get('purok')==p }}>{{ p }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Household members
+    <input type="number" min="1" name="household_members" value="{{ form.get('household_members', 1) }}">
+  </label>
+  <label>Type of assistance *
+    <select name="assistance_type" required>
+      <option value="">-- Select --</option>
+      {% for t in types %}<option {{ 'selected' if form.get('assistance_type')==t }}>{{ t }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Reason / details
+    <textarea name="reason" rows="4">{{ form.get('reason','') }}</textarea>
+  </label>
+  <button class="btn btn-primary btn-lg" type="submit">Submit Request</button>
+</form>
+{% endblock %}

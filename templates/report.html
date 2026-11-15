@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Report Emergency{% endblock %}
+{% block content %}
+<h1>🚨 Report an Emergency</h1>
+<form method="post" class="card form">
+  <label>Your name *
+    <input name="reporter_name" value="{{ form.get('reporter_name','') }}" required>
+  </label>
+  <label>Contact number *
+    <input name="contact" value="{{ form.get('contact','') }}" required>
+  </label>
+  <label>Type of incident *
+    <select name="incident_type" required>
+      <option value="">-- Select --</option>
+      {% for t in types %}<option {{ 'selected' if form.get('incident_type')==t }}>{{ t }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Purok / Zone
+    <select name="purok">
+      {% for p in puroks %}<option {{ 'selected' if form.get('purok')==p }}>{{ p }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Address / Landmark
+    <input name="address" value="{{ form.get('address','') }}" placeholder="e.g. Near the basketball court">
+  </label>
+  <label>What happened?
+    <textarea name="description" rows="4">{{ form.get('description','') }}</textarea>
+  </label>
+
+  <input type="hidden" name="latitude" id="latitude">
+  <input type="hidden" name="longitude" id="longitude">
+  <button type="button" class="btn btn-outline" id="geo-btn">📍 Share my location</button>
+  <span id="geo-status" class="muted"></span>
+
+  <button class="btn btn-danger btn-lg" type="submit">Send Report</button>
+</form>
+
+<script>
+document.getElementById('geo-btn').addEventListener('click', () => {
+  const status = document.getElementById('geo-status');
+  if (!navigator.geolocation) { status.textContent = 'Location not supported.'; return; }
+  status.textContent = 'Getting location…';
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('latitude').value = pos.coords.latitude;
+    document.getElementById('longitude').value = pos.coords.longitude;
+    status.textContent = '✔ Location attached';
+  }, () => { status.textContent = 'Could not get location.'; });
+});
+</script>
+{% endblock %}

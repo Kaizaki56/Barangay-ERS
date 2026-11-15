@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card center">
+  <h1>✅ Submitted</h1>
+  <p>Your reference code is:</p>
+  <p class="refcode">{{ ref }}</p>
+  <p class="muted">Save this code. Use it on the Track page to check the status of your request.</p>
+  <a class="btn btn-primary" href="{{ url_for('track') }}">Track my request</a>
+  <a class="btn btn-outline" href="{{ url_for('index') }}">Home</a>
+</section>
+{% endblock %}

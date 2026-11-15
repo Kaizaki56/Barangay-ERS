@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Assistance Requests{% endblock %}
+{% block content %}
+<h1>Assistance Requests</h1>
+<section class="card">
+  <table>
+    <tr><th>Ref</th><th>Resident</th><th>Type</th><th>Purok</th><th>Members</th><th>Details</th><th>Status / Notes</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r['ref_code'] }}</td>
+      <td>{{ r['resident_name'] }}<br><span class="muted">{{ r['contact'] }}</span></td>
+      <td>{{ r['assistance_type'] }}</td>
+      <td>{{ r['purok'] }}</td>
+      <td>{{ r['household_members'] }}</td>
+      <td>{{ r['reason'] or '—' }}</td>
+      <td>
+        <form method="post" action="{{ url_for('assistance_update', req_id=r['id']) }}" class="form inline">
+          <select name="status">
+            {% for s in statuses %}<option {{ 'selected' if r['status']==s }}>{{ s }}</option>{% endfor %}
+          </select>
+          <input name="admin_notes" value="{{ r['admin_notes'] or '' }}" placeholder="Note">
+          <button class="btn btn-sm btn-primary" type="submit">Save</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="muted">No requests yet.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="stats">
+  <div class="stat danger"><span>{{ stats.open_incidents }}</span>Open incidents</div>
+  <div class="stat"><span>{{ stats.total_incidents }}</span>Total incidents</div>
+  <div class="stat warn"><span>{{ stats.pending_assist }}</span>Pending aid requests</div>
+  <div class="stat"><span>{{ stats.total_assist }}</span>Total aid requests</div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Recent incidents</h2>
+    <table>
+      <tr><th>Ref</th><th>Type</th><th>Status</th></tr>
+      {% for r in recent %}
+      <tr>
+        <td><a href="{{ url_for('incident_detail', incident_id=r['id']) }}">{{ r['ref_code'] }}</a></td>
+        <td>{{ r['incident_type'] }}</td>
+        <td><span class="badge s-{{ r['status']|lower }}">{{ r['status'] }}</span></td>
+      </tr>
+      {% else %}<tr><td colspan="3" class="muted">No incidents yet.</td></tr>{% endfor %}
+    </table>
+    <p><a href="{{ url_for('incidents') }}">View all incidents →</a></p>
+  </section>
+
+  <section class="card">
+    <h2>Incidents by type</h2>
+    <table>
+      {% for t in by_type %}<tr><td>{{ t['incident_type'] }}</td><td>{{ t['n'] }}</td></tr>
+      {% else %}<tr><td class="muted">No data yet.</td></tr>{% endfor %}
+    </table>
+    <p><a href="{{ url_for('assistance_list') }}">Manage assistance requests →</a></p>
+  </section>
+</div>
+{% endblock %}

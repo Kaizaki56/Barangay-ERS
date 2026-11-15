@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ r['ref_code'] }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('incidents') }}">← Back to incidents</a></p>
+<h1>{{ r['ref_code'] }} <span class="badge s-{{ r['status']|lower }}">{{ r['status'] }}</span></h1>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Report details</h2>
+    <p><strong>Type:</strong> {{ r['incident_type'] }}</p>
+    <p><strong>Reporter:</strong> {{ r['reporter_name'] }} ({{ r['contact'] }})</p>
+    <p><strong>Location:</strong> {{ r['purok'] }}{% if r['address'] %} · {{ r['address'] }}{% endif %}</p>
+    {% if r['latitude'] and r['longitude'] %}
+      <p><a target="_blank" rel="noopener"
+         href="https://www.openstreetmap.org/?mlat={{ r['latitude'] }}&mlon={{ r['longitude'] }}#map=18/{{ r['latitude'] }}/{{ r['longitude'] }}">
+         📍 View on map</a></p>
+    {% endif %}
+    <p><strong>Description:</strong><br>{{ r['description'] or '—' }}</p>
+    <p class="muted">Filed {{ r['created_at'] }} · Updated {{ r['updated_at'] }}</p>
+  </section>
+
+  <section class="card">
+    <h2>Update</h2>
+    <form method="post" class="form">
+      <label>Status
+        <select name="status">
+          {% for s in statuses %}<option {{ 'selected' if r['status']==s }}>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Priority
+        <select name="priority">
+          {% for p in priorities %}<option {{ 'selected' if r['priority']==p }}>{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Assigned to
+        <input name="assigned_to" value="{{ r['assigned_to'] or '' }}" placeholder="Tanod / responder name">
+      </label>
+      <label>Notes (visible to the resident when tracking)
+        <textarea name="admin_notes" rows="3">{{ r['admin_notes'] or '' }}</textarea>
+      </label>
+      <button class="btn btn-primary" type="submit">Save changes</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

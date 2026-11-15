@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Need help? We're here.</h1>
+  <p>Report an emergency or request assistance from your barangay.</p>
+  <div class="actions">
+    <a class="btn btn-danger btn-lg" href="{{ url_for('report') }}">🚨 Report an Emergency</a>
+    <a class="btn btn-primary btn-lg" href="{{ url_for('assistance') }}">🤝 Request Assistance</a>
+    <a class="btn btn-outline btn-lg" href="{{ url_for('track') }}">🔎 Track a Request</a>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Emergency Hotlines</h2>
+  <ul class="hotlines">
+    {% for name, number in hotlines %}
+      <li><span>{{ name }}</span><strong>{{ number }}</strong></li>
+    {% endfor %}
+  </ul>
+  <p class="muted">Life-threatening emergency? Call the hotline first, then file a report here.</p>
+</section>
+{% endblock %}

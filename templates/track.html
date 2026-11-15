@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Track{% endblock %}
+{% block content %}
+<h1>🔎 Track a Request</h1>
+<form method="post" class="card form inline">
+  <input name="ref" placeholder="e.g. INC-261102-AB12" required>
+  <button class="btn btn-primary" type="submit">Check status</button>
+</form>
+
+{% if record %}
+<section class="card">
+  <h2>{{ record['ref_code'] }}
+    <span class="badge s-{{ record['status']|lower }}">{{ record['status'] }}</span>
+  </h2>
+  {% if kind == 'incident' %}
+    <p><strong>{{ record['incident_type'] }}</strong> · {{ record['purok'] }}</p>
+  {% else %}
+    <p><strong>{{ record['assistance_type'] }}</strong> · {{ record['purok'] }}</p>
+  {% endif %}
+  <p class="muted">Filed {{ record['created_at'] }} · Last update {{ record['updated_at'] }}</p>
+  {% if record['admin_notes'] %}<p><strong>Note from barangay:</strong> {{ record['admin_notes'] }}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
