@@ -504,12 +504,10 @@ def init_db():
             print(f"[DB Init Error] Could not connect to PostgreSQL: {e}")
             return
         db = PostgresConnectionWrapper(raw_conn)
-        db.executescript(SCHEMA_POSTGRES)
-        # executescript runs in autocommit mode, so no commit needed for DDL
-        db.execute(
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'staff'"
+        # Run all DDL (including migrations) inside executescript so autocommit=True is used
+        db.executescript(
+            SCHEMA_POSTGRES + "\nALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'staff';"
         )
-        db.commit()
         row = db.execute("SELECT 1 FROM users WHERE username = ?", ("admin",)).fetchone()
         if not row:
             admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
@@ -864,7 +862,7 @@ def login():
         ).fetchone()
         if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
             language = session.get("language", DEFAULT_LANGUAGE)
-            role = user["role"]
+            role = user.get("role", "staff") if hasattr(user, "get") else (user["role"] if "role" in user else "staff")
             session.clear()
             session["language"] = language
             session["user_id"] = user["id"]
