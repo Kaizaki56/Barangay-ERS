@@ -204,8 +204,19 @@ class PostgresConnectionWrapper:
         return PostgresCursorWrapper(cursor, lastrowid=lastrowid)
 
     def executescript(self, script):
-        with self._conn.cursor() as cur:
-            cur.execute(script)
+        old_autocommit = self._conn.autocommit
+        try:
+            self._conn.autocommit = True
+            with self._conn.cursor() as cur:
+                # Split and execute each statement individually for psycopg2 compatibility
+                statements = [s.strip() for s in script.split(";") if s.strip()]
+                for stmt in statements:
+                    try:
+                        cur.execute(stmt)
+                    except Exception as e:
+                        print(f"[Schema Warning] Statement skipped: {e} | SQL: {stmt[:80]}")
+        finally:
+            self._conn.autocommit = old_autocommit
 
     def commit(self):
         self._conn.commit()
@@ -223,8 +234,12 @@ def get_db():
             db_url = DATABASE_URL
             if db_url.startswith("postgres://"):
                 db_url = db_url.replace("postgres://", "postgresql://", 1)
-            raw_conn = psycopg2.connect(db_url)
-            g.db = PostgresConnectionWrapper(raw_conn)
+            try:
+                raw_conn = psycopg2.connect(db_url)
+                g.db = PostgresConnectionWrapper(raw_conn)
+            except Exception as e:
+                print(f"[DB Connection Error] {e}")
+                raise RuntimeError(f"Database connection failed: {e}") from e
         else:
             conn = sqlite3.connect(DATABASE)
             conn.row_factory = sqlite3.Row
@@ -237,6 +252,33 @@ def close_db(_exc):
     db = g.pop("db", None)
     if db is not None:
         db.close()
+
+
+@app.errorhandler(500)
+def internal_error(error):
+    import traceback
+    tb = traceback.format_exc()
+    print(f"[500 Internal Server Error]\n{tb}")
+    # Try to roll back any open DB transaction
+    db = g.pop("db", None)
+    if db is not None:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        try:
+            db.close()
+        except Exception:
+            pass
+    return render_template("base.html"), 500
+
+
+@app.errorhandler(Exception)
+def unhandled_exception(e):
+    import traceback
+    tb = traceback.format_exc()
+    print(f"[Unhandled Exception] {type(e).__name__}: {e}\n{tb}")
+    return f"<h2>Server Error</h2><pre>{type(e).__name__}: {e}</pre>", 500
 
 
 SCHEMA_SQLITE = """
@@ -456,9 +498,17 @@ def init_db():
         db_url = DATABASE_URL
         if db_url.startswith("postgres://"):
             db_url = db_url.replace("postgres://", "postgresql://", 1)
-        raw_conn = psycopg2.connect(db_url)
+        try:
+            raw_conn = psycopg2.connect(db_url)
+        except Exception as e:
+            print(f"[DB Init Error] Could not connect to PostgreSQL: {e}")
+            return
         db = PostgresConnectionWrapper(raw_conn)
         db.executescript(SCHEMA_POSTGRES)
+        # executescript runs in autocommit mode, so no commit needed for DDL
+        db.execute(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'staff'"
+        )
         db.commit()
         row = db.execute("SELECT 1 FROM users WHERE username = ?", ("admin",)).fetchone()
         if not row:
@@ -492,6 +542,9 @@ def init_db():
     else:
         db = sqlite3.connect(DATABASE)
         db.executescript(SCHEMA_SQLITE)
+        user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+        if "role" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'staff'")
         columns = {row[1] for row in db.execute("PRAGMA table_info(incidents)")}
         if "image_filename" not in columns:
             db.execute("ALTER TABLE incidents ADD COLUMN image_filename TEXT")
@@ -811,15 +864,16 @@ def login():
         ).fetchone()
         if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
             language = session.get("language", DEFAULT_LANGUAGE)
+            role = user["role"]
             session.clear()
             session["language"] = language
             session["user_id"] = user["id"]
             session["username"] = user["username"]
-            session["role"] = user.get("role", "staff")
+            session["role"] = role
             nxt = request.args.get("next")
             if nxt and nxt.startswith("/"):
                 return redirect(nxt)
-            if user.get("role") == "responder":
+            if role == "responder":
                 return redirect(url_for("responder_portal"))
             return redirect(url_for("dashboard"))
         flash("Invalid username or password.", "danger")
