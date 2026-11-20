@@ -119,7 +119,9 @@
   
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem;">
     {% for ec in evac_centers %}
-      {% set pct = ((ec['current_families'] / ec['capacity_families']) * 100)|round|int if ec['capacity_families'] > 0 else 0 %}
+      {% set ec_curr = (ec['current_families'] or 0)|int %}
+      {% set ec_cap = (ec['capacity_families'] or 1)|int %}
+      {% set pct = ((ec_curr / ec_cap) * 100)|round|int if ec_cap > 0 else 0 %}
       <div class="card evac-card" style="display: flex; flex-direction: column; justify-content: space-between; border-top: 4px solid {% if ec['status'] == 'OPEN' and pct < 80 %}#10b981{% elif ec['status'] == 'OPEN' %}#f59e0b{% elif ec['status'] == 'FULL' %}#e11d48{% else %}#64748b{% endif %};">
         <div>
           <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: .6rem;">

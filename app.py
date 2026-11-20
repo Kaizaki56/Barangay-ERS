@@ -259,7 +259,6 @@ def internal_error(error):
     import traceback
     tb = traceback.format_exc()
     print(f"[500 Internal Server Error]\n{tb}")
-    # Try to roll back any open DB transaction
     db = g.pop("db", None)
     if db is not None:
         try:
@@ -270,7 +269,16 @@ def internal_error(error):
             db.close()
         except Exception:
             pass
-    return render_template("base.html"), 500
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>500 - Server Error</title></head>
+<body style="font-family:system-ui,sans-serif;padding:2rem;max-width:800px;margin:auto;background:#f8fafc;color:#1e293b;">
+  <h1 style="color:#b83c34;margin-top:0;">500 · Internal Server Error</h1>
+  <p>The server encountered an error processing your request. Error diagnostic details:</p>
+  <pre style="background:#0f172a;color:#f8fafc;padding:1.25rem;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.4;">{tb or str(error)}</pre>
+  <p style="margin-top:1.5rem;"><a href="/" style="display:inline-block;padding:.6rem 1.2rem;background:#10233f;color:#fff;text-decoration:none;border-radius:6px;font-weight:600;">&larr; Return to Home</a></p>
+</body>
+</html>""", 500
 
 
 @app.errorhandler(Exception)
@@ -278,7 +286,16 @@ def unhandled_exception(e):
     import traceback
     tb = traceback.format_exc()
     print(f"[Unhandled Exception] {type(e).__name__}: {e}\n{tb}")
-    return f"<h2>Server Error</h2><pre>{type(e).__name__}: {e}</pre>", 500
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Server Error</title></head>
+<body style="font-family:system-ui,sans-serif;padding:2rem;max-width:800px;margin:auto;background:#f8fafc;color:#1e293b;">
+  <h1 style="color:#b83c34;margin-top:0;">{type(e).__name__}</h1>
+  <p>{e}</p>
+  <pre style="background:#0f172a;color:#f8fafc;padding:1.25rem;border-radius:8px;overflow-x:auto;font-size:13px;line-height:1.4;">{tb}</pre>
+  <p style="margin-top:1.5rem;"><a href="/" style="display:inline-block;padding:.6rem 1.2rem;background:#10233f;color:#fff;text-decoration:none;border-radius:6px;font-weight:600;">&larr; Return to Home</a></p>
+</body>
+</html>""", 500
 
 
 SCHEMA_SQLITE = """
@@ -903,15 +920,30 @@ def dashboard():
         "SELECT incident_type, COUNT(*) AS n FROM incidents GROUP BY incident_type ORDER BY n DESC"
     ).fetchall()
     recent = db.execute("SELECT * FROM incidents ORDER BY id DESC LIMIT 5").fetchall()
-    map_incidents = [
-        dict(r) for r in db.execute(
-            """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
-                      priority, status, reporter_name, contact, created_at
-               FROM incidents
-               WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND status NOT IN ('Resolved', 'Closed')
-               ORDER BY id DESC LIMIT 60"""
-        ).fetchall()
-    ]
+    map_incidents = []
+    for r in db.execute(
+        """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
+                  priority, status, reporter_name, contact, created_at
+           FROM incidents
+           WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND status NOT IN ('Resolved', 'Closed')
+           ORDER BY id DESC LIMIT 60"""
+    ).fetchall():
+        item = dict(r)
+        if item.get("latitude") is not None:
+            try:
+                item["latitude"] = float(item["latitude"])
+            except (ValueError, TypeError):
+                item["latitude"] = None
+        if item.get("longitude") is not None:
+            try:
+                item["longitude"] = float(item["longitude"])
+            except (ValueError, TypeError):
+                item["longitude"] = None
+        if item.get("created_at") and hasattr(item["created_at"], "strftime"):
+            item["created_at"] = item["created_at"].strftime("%Y-%m-%d %H:%M:%S")
+        elif item.get("created_at"):
+            item["created_at"] = str(item["created_at"])
+        map_incidents.append(item)
     advisories = db.execute("SELECT * FROM advisories ORDER BY id DESC LIMIT 5").fetchall()
     evac_centers = db.execute("SELECT * FROM evacuation_centers ORDER BY id ASC").fetchall()
     return render_template(
