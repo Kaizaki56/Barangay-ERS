@@ -304,6 +304,16 @@ CREATE TABLE IF NOT EXISTS incident_photos (
     cloudinary_url TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS evacuation_centers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    location TEXT,
+    capacity_families INTEGER NOT NULL DEFAULT 50,
+    current_families INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    notes TEXT,
+    updated_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_status_history_record
     ON status_history (record_type, record_id, id);
 """
@@ -373,6 +383,16 @@ CREATE TABLE IF NOT EXISTS incident_photos (
     cloudinary_url TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS evacuation_centers (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    location TEXT,
+    capacity_families INTEGER NOT NULL DEFAULT 50,
+    current_families INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'OPEN',
+    notes TEXT,
+    updated_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_status_history_record
     ON status_history (record_type, record_id, id);
 """
@@ -427,6 +447,11 @@ def send_sms(to_number, message):
 
 
 def init_db():
+    seed_centers = [
+        ("Barangay Multi-Purpose Gymnasium", "Barangay Complex", 120, 35, "OPEN", "Equipped with power generator, medical clinic, and relief storage.", now()),
+        ("Central Elementary School Covered Court", "Purok 2", 80, 15, "OPEN", "Primary evacuation area for riverside puroks.", now()),
+        ("Barangay Day Care & Youth Center", "Purok 4", 40, 0, "STANDBY", "Reserved standby facility for senior citizens and PWDs.", now()),
+    ]
     if is_postgres():
         db_url = DATABASE_URL
         if db_url.startswith("postgres://"):
@@ -445,6 +470,24 @@ def init_db():
                 ("admin", generate_password_hash(admin_password), "Barangay Administrator", "admin"),
             )
             db.commit()
+        # Seed responder account
+        resp_row = db.execute("SELECT 1 FROM users WHERE username = ?", ("responder",)).fetchone()
+        if not resp_row:
+            resp_password = os.environ.get("RESPONDER_PASSWORD", "responder123")
+            db.execute(
+                "INSERT INTO users (username, password_hash, full_name, role) VALUES (?,?,?,?)",
+                ("responder", generate_password_hash(resp_password), "Barangay Tanod Responder", "responder"),
+            )
+            db.commit()
+        # Seed evacuation centers
+        evac_count = db.execute("SELECT COUNT(*) FROM evacuation_centers").fetchone()[0]
+        if evac_count == 0:
+            for c in seed_centers:
+                db.execute(
+                    "INSERT INTO evacuation_centers (name, location, capacity_families, current_families, status, notes, updated_at) VALUES (?,?,?,?,?,?,?)",
+                    c,
+                )
+            db.commit()
         db.close()
     else:
         db = sqlite3.connect(DATABASE)
@@ -461,6 +504,22 @@ def init_db():
                 "INSERT INTO users (username, password_hash, full_name, role) VALUES (?,?,?,?)",
                 ("admin", generate_password_hash(admin_password), "Barangay Administrator", "admin"),
             )
+        # Seed responder account
+        resp_row = db.execute("SELECT 1 FROM users WHERE username = 'responder'").fetchone()
+        if not resp_row:
+            resp_password = os.environ.get("RESPONDER_PASSWORD", "responder123")
+            db.execute(
+                "INSERT INTO users (username, password_hash, full_name, role) VALUES (?,?,?,?)",
+                ("responder", generate_password_hash(resp_password), "Barangay Tanod Responder", "responder"),
+            )
+        # Seed evacuation centers
+        evac_count = db.execute("SELECT COUNT(*) FROM evacuation_centers").fetchone()[0]
+        if evac_count == 0:
+            for c in seed_centers:
+                db.execute(
+                    "INSERT INTO evacuation_centers (name, location, capacity_families, current_families, status, notes, updated_at) VALUES (?,?,?,?,?,?,?)",
+                    c,
+                )
         db.commit()
         db.close()
 
@@ -498,6 +557,7 @@ def inject_globals():
     return dict(
         barangay_name=BARANGAY_NAME,
         current_user=session.get("username"),
+        current_role=session.get("role", "guest"),
         hotlines=HOTLINES,
         language=language,
         tr=lambda message: translate(message, language),
@@ -527,7 +587,9 @@ def set_language(language):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    db = get_db()
+    evac_centers = db.execute("SELECT * FROM evacuation_centers ORDER BY status DESC, id ASC").fetchall()
+    return render_template("index.html", evac_centers=evac_centers)
 
 
 @app.route("/report", methods=["GET", "POST"])
@@ -665,7 +727,12 @@ def assistance():
 
 @app.route("/submitted/<ref>")
 def submitted(ref):
-    return render_template("submitted.html", ref=ref)
+    db = get_db()
+    req = db.execute("SELECT * FROM assistance_requests WHERE ref_code = ?", (ref.upper(),)).fetchone()
+    inc = None
+    if not req:
+        inc = db.execute("SELECT * FROM incidents WHERE ref_code = ?", (ref.upper(),)).fetchone()
+    return render_template("submitted.html", ref=ref, req=req, inc=inc)
 
 
 @app.route("/track", methods=["GET", "POST"])
@@ -748,8 +815,13 @@ def login():
             session["language"] = language
             session["user_id"] = user["id"]
             session["username"] = user["username"]
+            session["role"] = user.get("role", "staff")
             nxt = request.args.get("next")
-            return redirect(nxt if nxt and nxt.startswith("/") else url_for("dashboard"))
+            if nxt and nxt.startswith("/"):
+                return redirect(nxt)
+            if user.get("role") == "responder":
+                return redirect(url_for("responder_portal"))
+            return redirect(url_for("dashboard"))
         flash("Invalid username or password.", "danger")
     return render_template("login.html")
 
@@ -789,9 +861,10 @@ def dashboard():
         ).fetchall()
     ]
     advisories = db.execute("SELECT * FROM advisories ORDER BY id DESC LIMIT 5").fetchall()
+    evac_centers = db.execute("SELECT * FROM evacuation_centers ORDER BY id ASC").fetchall()
     return render_template(
         "dashboard.html", stats=stats, by_type=by_type, recent=recent,
-        map_incidents=map_incidents, advisories=advisories,
+        map_incidents=map_incidents, advisories=advisories, evac_centers=evac_centers,
     )
 
 
@@ -1096,6 +1169,167 @@ def api_assistance():
            FROM assistance_requests ORDER BY id DESC"""
     ).fetchall()
     return jsonify([dict(r) for r in rows])
+
+
+# ---- Evacuation Centers Admin Routes --------------------------------------
+@app.route("/admin/evacuation/<int:center_id>/adjust", methods=["POST"])
+@login_required
+def admin_evac_adjust(center_id):
+    db = get_db()
+    row = db.execute("SELECT * FROM evacuation_centers WHERE id = ?", (center_id,)).fetchone()
+    if not row:
+        abort(404)
+    try:
+        delta = int(request.form.get("delta", 0))
+    except (ValueError, TypeError):
+        delta = 0
+    new_count = max(0, (row["current_families"] or 0) + delta)
+    new_status = row["status"]
+    if new_count >= row["capacity_families"]:
+        new_status = "FULL"
+    elif row["status"] == "FULL" and new_count < row["capacity_families"]:
+        new_status = "OPEN"
+    db.execute(
+        "UPDATE evacuation_centers SET current_families = ?, status = ?, updated_at = ? WHERE id = ?",
+        (new_count, new_status, now(), center_id)
+    )
+    db.commit()
+    flash(f"Updated headcount for {row['name']} ({new_count}/{row['capacity_families']} families).", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/admin/evacuation/<int:center_id>/update", methods=["POST"])
+@login_required
+def admin_evac_update(center_id):
+    db = get_db()
+    row = db.execute("SELECT * FROM evacuation_centers WHERE id = ?", (center_id,)).fetchone()
+    if not row:
+        abort(404)
+    f = request.form
+    try:
+        capacity = max(1, int(f.get("capacity_families", row["capacity_families"])))
+        current = max(0, int(f.get("current_families", row["current_families"])))
+    except (ValueError, TypeError):
+        capacity, current = row["capacity_families"], row["current_families"]
+    status = f.get("status", row["status"])
+    notes = f.get("notes", "").strip()
+    db.execute(
+        "UPDATE evacuation_centers SET capacity_families = ?, current_families = ?, status = ?, notes = ?, updated_at = ? WHERE id = ?",
+        (capacity, current, status, notes, now(), center_id)
+    )
+    db.commit()
+    flash("Evacuation center updated.", "success")
+    return redirect(url_for("dashboard"))
+
+
+# ---- Relief Goods QR Scanner Routes --------------------------------------
+@app.route("/admin/scan")
+@login_required
+def admin_scan():
+    return render_template("scan.html")
+
+
+@app.route("/api/assistance/lookup/<ref_code>")
+@login_required
+def api_assistance_lookup(ref_code):
+    ref_code = ref_code.strip().upper()
+    db = get_db()
+    req = db.execute("SELECT * FROM assistance_requests WHERE ref_code = ?", (ref_code,)).fetchone()
+    if not req:
+        return jsonify({"found": False, "message": "Reference code not found."}), 404
+    history = db.execute(
+        "SELECT status, note, changed_at FROM status_history WHERE record_type = 'assistance' AND record_id = ? ORDER BY id DESC",
+        (req["id"],)
+    ).fetchall()
+    return jsonify({
+        "found": True,
+        "record": dict(req),
+        "history": [dict(h) for h in history]
+    })
+
+
+@app.route("/api/assistance/claim/<ref_code>", methods=["POST"])
+@login_required
+def api_assistance_claim(ref_code):
+    ref_code = ref_code.strip().upper()
+    db = get_db()
+    req = db.execute("SELECT * FROM assistance_requests WHERE ref_code = ?", (ref_code,)).fetchone()
+    if not req:
+        return jsonify({"success": False, "message": "Record not found."}), 404
+    if req["status"] == "Released":
+        return jsonify({
+            "success": False,
+            "already_claimed": True,
+            "message": f"Already claimed! Relief goods for {ref_code} were previously released.",
+            "record": dict(req)
+        })
+    t_now = now()
+    user_name = session.get("username", "Staff")
+    note = f"Relief goods distributed & scanned by {user_name}"
+    db.execute("UPDATE assistance_requests SET status = 'Released', updated_at = ? WHERE id = ?", (t_now, req["id"]))
+    db.execute(
+        "INSERT INTO status_history (record_type, record_id, status, note, changed_at) VALUES (?, ?, ?, ?, ?)",
+        ("assistance", req["id"], "Released", note, t_now)
+    )
+    db.commit()
+    send_sms(req["contact"], f"BERAS: Relief goods for {ref_code} ({req['assistance_type']}) have been claimed. Thank you!")
+    return jsonify({
+        "success": True,
+        "message": f"Successfully distributed! Relief goods marked as Released for {req['resident_name']}.",
+        "record": dict(req)
+    })
+
+
+# ---- Mobile Responder Portal Routes --------------------------------------
+@app.route("/responder")
+@login_required
+def responder_portal():
+    db = get_db()
+    open_incidents = db.execute(
+        """SELECT * FROM incidents 
+           WHERE status NOT IN ('Resolved', 'Closed')
+           ORDER BY CASE priority 
+               WHEN 'Critical' THEN 1 
+               WHEN 'High' THEN 2 
+               WHEN 'Medium' THEN 3 
+               ELSE 4 END, id DESC"""
+    ).fetchall()
+    recent_resolved = db.execute(
+        "SELECT * FROM incidents WHERE status IN ('Resolved', 'Closed') ORDER BY updated_at DESC LIMIT 6"
+    ).fetchall()
+    return render_template(
+        "responder.html",
+        open_incidents=open_incidents,
+        recent_resolved=recent_resolved,
+    )
+
+
+@app.route("/responder/incident/<int:incident_id>/status", methods=["POST"])
+@login_required
+def responder_update_status(incident_id):
+    db = get_db()
+    row = db.execute("SELECT * FROM incidents WHERE id = ?", (incident_id,)).fetchone()
+    if not row:
+        abort(404)
+    new_status = request.form.get("status")
+    if new_status not in INCIDENT_STATUSES:
+        abort(400)
+    note = request.form.get("responder_note", "").strip()
+    user_name = session.get("username", "Responder")
+    t_now = now()
+    history_note = f"Responder ({user_name}): {note}" if note else f"Status updated to '{new_status}' by {user_name}"
+    db.execute(
+        "UPDATE incidents SET status = ?, assigned_to = COALESCE(assigned_to, ?), updated_at = ? WHERE id = ?",
+        (new_status, user_name, t_now, incident_id)
+    )
+    db.execute(
+        "INSERT INTO status_history (record_type, record_id, status, note, changed_at) VALUES (?, ?, ?, ?, ?)",
+        ("incident", incident_id, new_status, history_note, t_now)
+    )
+    db.commit()
+    send_sms(row["contact"], f"BERAS: Responders are now '{new_status}' for your report {row['ref_code']}.")
+    flash(f"Incident {row['ref_code']} updated to '{new_status}'.", "success")
+    return redirect(url_for("responder_portal"))
 
 
 init_db()

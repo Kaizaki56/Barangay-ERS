@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}{{ tr("Relief QR Scanner") }}{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <p class="eyebrow">{{ tr("DISTRIBUTION DESK") }}</p>
+    <h1>{{ tr("Relief Goods QR Scanner") }}</h1>
+    <p>{{ tr("Scan resident QR claim pass or enter reference code to verify and release assistance.") }}</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('assistance_list') }}">
+      <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true"><path d="M10 3.5a1.5 1.5 0 011.5 1.5v3.5H15a1.5 1.5 0 010 3h-3.5V15a1.5 1.5 0 01-3 0v-3.5H5a1.5 1.5 0 010-3h3.5V5A1.5 1.5 0 0110 3.5z"/></svg>
+      {{ tr("Aid requests list") }}
+    </a>
+  </div>
+</header>
+
+<div class="grid-2" style="align-items: start;">
+  <!-- Left Column: Camera Scanner & Manual Input -->
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <p class="eyebrow">{{ tr("CAMERA SCANNER") }}</p>
+        <h2>{{ tr("Scan resident QR code") }}</h2>
+      </div>
+      <span class="badge badge-neutral" id="scanner-status">{{ tr("Ready") }}</span>
+    </div>
+
+    <!-- Camera Viewport -->
+    <div id="qr-reader" style="width: 100%; min-height: 280px; background: #000; border-radius: var(--radius-md); overflow: hidden; position: relative;">
+      <div id="qr-reader-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 280px; color: #fff; text-align: center; padding: 1.5rem;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="48" height="48" style="margin-bottom: .75rem; opacity: .8;"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <p style="margin: 0 0 1rem; font-size: .95rem;">{{ tr("Click start to open device camera for real-time barcode/QR scanning") }}</p>
+        <button type="button" class="btn btn-primary" id="start-camera-btn">
+          📷 {{ tr("Start camera scanner") }}
+        </button>
+      </div>
+    </div>
+
+    <div style="margin-top: 1.25rem;">
+      <div class="actions" style="margin-bottom: 1rem;">
+        <button type="button" class="btn btn-outline btn-sm" id="stop-camera-btn" style="display: none;">
+          ⏹ {{ tr("Stop camera") }}
+        </button>
+      </div>
+
+      <!-- Manual Lookup Fallback -->
+      <form id="manual-lookup-form" class="form inline" onsubmit="event.preventDefault(); lookupRef(document.getElementById('manual-ref-input').value);">
+        <label style="flex: 1; margin: 0;">
+          <input type="text" id="manual-ref-input" placeholder="{{ tr('Or enter reference code (e.g. AID-261120-AB12)') }}" autocomplete="off" style="text-transform: uppercase;">
+        </label>
+        <button type="submit" class="btn btn-primary">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+          {{ tr("Lookup") }}
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Right Column: Verification & Claim Card -->
+  <section class="card" id="result-card">
+    <div class="card-heading">
+      <div>
+        <p class="eyebrow">{{ tr("CLAIM VERIFICATION") }}</p>
+        <h2>{{ tr("Resident pass details") }}</h2>
+      </div>
+      <span class="badge badge-neutral" id="result-badge">{{ tr("No record selected") }}</span>
+    </div>
+
+    <div id="result-empty" style="text-align: center; padding: 3rem 1.5rem; color: var(--muted);">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="56" height="56" style="margin-bottom: .75rem; opacity: .5;"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <p style="margin: 0; font-size: 1rem;">{{ tr("Scan a QR code or enter a reference code to verify resident relief eligibility.") }}</p>
+    </div>
+
+    <div id="result-content" style="display: none;">
+      <div id="alert-banner" style="display: none; padding: .85rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem; font-weight: 600;"></div>
+
+      <div class="relief-pass-box" style="border: 2px dashed var(--line); border-radius: var(--radius-md); padding: 1.25rem; background: var(--surface);">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .75rem;">
+          <div>
+            <span style="font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);">{{ tr("REFERENCE CODE") }}</span>
+            <h3 id="res-ref" style="margin: .2rem 0 0; font-size: 1.4rem; color: var(--navy); font-family: monospace;">---</h3>
+          </div>
+          <span id="res-status-badge" class="badge badge-large">---</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; margin-bottom: 1rem;">
+          <div>
+            <span style="font-size: .75rem; color: var(--muted); text-transform: uppercase;">{{ tr("Resident Name") }}</span>
+            <div id="res-name" style="font-weight: 700; font-size: 1.1rem; color: var(--navy);">---</div>
+          </div>
+          <div>
+            <span style="font-size: .75rem; color: var(--muted); text-transform: uppercase;">{{ tr("Contact") }}</span>
+            <div id="res-contact" style="font-weight: 600;">---</div>
+          </div>
+          <div>
+            <span style="font-size: .75rem; color: var(--muted); text-transform: uppercase;">{{ tr("Purok / Zone") }}</span>
+            <div id="res-purok" style="font-weight: 600;">---</div>
+          </div>
+          <div>
+            <span style="font-size: .75rem; color: var(--muted); text-transform: uppercase;">{{ tr("Household Members") }}</span>
+            <div id="res-members" style="font-weight: 800; font-size: 1.2rem; color: var(--accent);">---</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 1rem; background: var(--surface-alt); padding: .75rem; border-radius: var(--radius-sm);">
+          <span style="font-size: .75rem; color: var(--muted); text-transform: uppercase;">{{ tr("Assistance Type") }}</span>
+          <div id="res-type" style="font-weight: 700; color: var(--navy);">---</div>
+          <div id="res-reason" style="font-size: .85rem; color: var(--muted); margin-top: .35rem;">---</div>
+        </div>
+
+        <div id="claim-action-area" style="margin-top: 1.5rem; text-align: center;">
+          <button type="button" id="claim-btn" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center;" onclick="executeClaim();">
+            ✓ {{ tr("Release goods & mark as claimed") }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+let html5QrCode = null;
+let currentLoadedRef = null;
+
+function playBeep(freq = 880, duration = 0.15) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+  } catch (e) {}
+}
+
+async function lookupRef(refCode) {
+  if (!refCode) return;
+  refCode = refCode.trim().toUpperCase();
+  document.getElementById('scanner-status').textContent = "Looking up...";
+  
+  try {
+    const res = await fetch(`/api/assistance/lookup/${encodeURIComponent(refCode)}`);
+    if (!res.ok) {
+      alert("Reference code not found in assistance requests.");
+      document.getElementById('scanner-status').textContent = "Ready";
+      return;
+    }
+    const data = await res.json();
+    if (data.found && data.record) {
+      playBeep(987, 0.1);
+      displayRecord(data.record);
+    }
+  } catch (err) {
+    alert("Network error looking up reference code.");
+  } finally {
+    document.getElementById('scanner-status').textContent = "Ready";
+  }
+}
+
+function displayRecord(r) {
+  currentLoadedRef = r.ref_code;
+  document.getElementById('result-empty').style.display = 'none';
+  document.getElementById('result-content').style.display = 'block';
+
+  document.getElementById('res-ref').textContent = r.ref_code;
+  document.getElementById('res-name').textContent = r.resident_name;
+  document.getElementById('res-contact').textContent = r.contact;
+  document.getElementById('res-purok').textContent = r.purok || '—';
+  document.getElementById('res-members').textContent = r.household_members || '1';
+  document.getElementById('res-type').textContent = r.assistance_type;
+  document.getElementById('res-reason').textContent = r.reason || 'No additional reason specified.';
+
+  const badge = document.getElementById('res-status-badge');
+  badge.textContent = r.status;
+  badge.className = `badge badge-large s-${r.status.toLowerCase()}`;
+
+  const alertBanner = document.getElementById('alert-banner');
+  const claimBtn = document.getElementById('claim-btn');
+
+  if (r.status.toLowerCase() === 'released') {
+    alertBanner.style.display = 'block';
+    alertBanner.style.background = '#fef2f2';
+    alertBanner.style.border = '1px solid #f87171';
+    alertBanner.style.color = '#991b1b';
+    alertBanner.innerHTML = '⚠️ <strong>ALREADY CLAIMED:</strong> Relief supplies for this resident have already been released!';
+    claimBtn.disabled = true;
+    claimBtn.textContent = 'Already Released';
+    claimBtn.className = 'btn btn-outline btn-lg';
+    playBeep(330, 0.3);
+  } else if (r.status.toLowerCase() === 'denied') {
+    alertBanner.style.display = 'block';
+    alertBanner.style.background = '#fef2f2';
+    alertBanner.style.border = '1px solid #f87171';
+    alertBanner.style.color = '#991b1b';
+    alertBanner.innerHTML = '✕ <strong>REQUEST DENIED:</strong> This aid request was rejected by administration.';
+    claimBtn.disabled = true;
+    claimBtn.textContent = 'Denied';
+  } else {
+    alertBanner.style.display = 'block';
+    alertBanner.style.background = '#ecfdf5';
+    alertBanner.style.border = '1px solid #6ee7b7';
+    alertBanner.style.color = '#065f46';
+    alertBanner.innerHTML = '✓ <strong>ELIGIBLE FOR RELIEF:</strong> Request is verified. Ready to issue goods.';
+    claimBtn.disabled = false;
+    claimBtn.textContent = '✓ Release goods & mark as claimed';
+    claimBtn.className = 'btn btn-primary btn-lg';
+  }
+}
+
+async function executeClaim() {
+  if (!currentLoadedRef) return;
+  const claimBtn = document.getElementById('claim-btn');
+  claimBtn.disabled = true;
+  claimBtn.textContent = "Recording distribution...";
+
+  try {
+    const res = await fetch(`/api/assistance/claim/${encodeURIComponent(currentLoadedRef)}`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      playBeep(1318, 0.25);
+      alert(data.message);
+      lookupRef(currentLoadedRef);
+    } else {
+      alert(data.message || "Could not complete claim.");
+      lookupRef(currentLoadedRef);
+    }
+  } catch (err) {
+    alert("Network error processing distribution.");
+    claimBtn.disabled = false;
+  }
+}
+
+document.getElementById('start-camera-btn').addEventListener('click', () => {
+  document.getElementById('qr-reader-placeholder').style.display = 'none';
+  document.getElementById('stop-camera-btn').style.display = 'inline-flex';
+
+  html5QrCode = new Html5Qrcode("qr-reader");
+  html5QrCode.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: { width: 250, height: 250 } },
+    (decodedText) => {
+      // Clean scanned text (handle raw ref code or URL with ?ref=...)
+      let code = decodedText.trim();
+      if (code.includes('?ref=')) {
+        code = code.split('?ref=')[1].split('&')[0];
+      } else if (code.includes('/track/')) {
+        code = code.split('/track/')[1].split('?')[0];
+      }
+      lookupRef(code);
+    },
+    (errorMessage) => {}
+  ).catch(err => {
+    alert("Camera permission denied or camera not found: " + err);
+    document.getElementById('qr-reader-placeholder').style.display = 'flex';
+    document.getElementById('stop-camera-btn').style.display = 'none';
+  });
+});
+
+document.getElementById('stop-camera-btn').addEventListener('click', () => {
+  if (html5QrCode) {
+    html5QrCode.stop().then(() => {
+      document.getElementById('qr-reader-placeholder').style.display = 'flex';
+      document.getElementById('stop-camera-btn').style.display = 'none';
+    });
+  }
+});
+</script>
+{% endblock %}

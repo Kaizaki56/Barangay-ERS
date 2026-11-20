@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ tr("Responder Portal") }}{% endblock %}
+{% block content %}
+<header class="page-heading heading-with-action">
+  <div>
+    <div style="display: inline-flex; align-items: center; gap: .4rem; background: #e0f2fe; color: #0369a1; padding: .25rem .75rem; border-radius: 9999px; font-size: .8rem; font-weight: 700; margin-bottom: .4rem;">
+      <span class="live-dot" aria-hidden="true"></span>
+      🛡️ {{ tr("Field Responder Station") }} · {{ current_user }}
+    </div>
+    <h1>{{ tr("Active Dispatches") }}</h1>
+    <p>{{ tr("Prioritized emergency queue for Barangay Tanods and First Responders on patrol.") }}</p>
+  </div>
+  <div class="heading-actions">
+    <button type="button" class="btn btn-outline btn-sm" onclick="window.location.reload();">
+      🔄 {{ tr("Refresh Queue") }}
+    </button>
+  </div>
+</header>
+
+<!-- Quick Stats Bar -->
+<div class="stats" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 1.5rem;">
+  <div class="stat stat-critical">
+    <span>{{ open_incidents|length }}</span>
+    <small>{{ tr("Active Calls") }}</small>
+  </div>
+  <div class="stat">
+    <span>{{ recent_resolved|length }}</span>
+    <small>{{ tr("Resolved Today") }}</small>
+  </div>
+</div>
+
+<!-- Active Dispatches List -->
+<section style="display: flex; flex-direction: column; gap: 1.25rem;">
+  {% for inc in open_incidents %}
+    <div class="card responder-card prio-card-{{ inc['priority']|lower }}" style="border-left: 6px solid {% if inc['priority']=='Critical' %}var(--prio-critical){% elif inc['priority']=='High' %}var(--prio-high){% elif inc['priority']=='Medium' %}var(--prio-medium){% else %}var(--prio-low){% endif %};">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem;">
+        <div>
+          <span class="badge badge-large prio-{{ inc['priority']|lower }}" style="margin-right: .35rem;">
+            {{ inc['priority']|upper }}
+          </span>
+          <span class="badge s-{{ inc['status']|lower }}">{{ tr(inc['status']) }}</span>
+          <h2 style="font-size: 1.3rem; margin: .4rem 0 .2rem; color: var(--navy);">
+            {{ tr(inc['incident_type']) }}
+          </h2>
+          <small class="muted" style="font-family: monospace; font-weight: 700;">{{ inc['ref_code'] }} · {{ inc['created_at'] }}</small>
+        </div>
+
+        <!-- 1-Tap Phone Call -->
+        <a class="btn btn-emergency btn-sm" href="tel:{{ inc['contact']|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}" style="padding: .5rem .9rem; border-radius: var(--radius-sm);">
+          📞 {{ tr("Call Reporter") }} ({{ inc['contact'] }})
+        </a>
+      </div>
+
+      <!-- Reporter & Location Details -->
+      <div style="background: var(--surface-alt); padding: .85rem 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
+        <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem;">
+          <div>
+            <span style="font-size: .75rem; color: var(--muted); text-transform: uppercase;">{{ tr("Reporter") }}</span>
+            <div style="font-weight: 700; color: var(--navy);">{{ inc['reporter_name'] }}</div>
+          </div>
+          <div>
+            <span style="font-size: .75rem; color: var(--muted); text-transform: uppercase;">{{ tr("Location") }}</span>
+            <div style="font-weight: 700; color: var(--navy);">{{ inc['purok'] }}{% if inc['address'] %} · {{ inc['address'] }}{% endif %}</div>
+          </div>
+        </div>
+
+        {% if inc['latitude'] and inc['longitude'] %}
+          <div style="margin-top: .75rem;">
+            <a class="btn btn-outline btn-sm" href="https://maps.google.com/?q={{ inc['latitude'] }},{{ inc['longitude'] }}" target="_blank" rel="noopener">
+              🗺️ {{ tr("Open in GPS / Google Maps") }}
+            </a>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if inc['description'] %}
+        <p style="font-size: .95rem; margin: 0 0 1rem; line-height: 1.5; color: var(--text);">
+          <strong>{{ tr("Report Details") }}:</strong> {{ inc['description'] }}
+        </p>
+      {% endif %}
+
+      <!-- Fast 1-Tap Responder Actions -->
+      <form action="{{ url_for('responder_update_status', incident_id=inc['id']) }}" method="post" style="border-top: 1px solid var(--line); padding-top: 1rem; margin-top: .5rem;">
+        <div style="display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: .75rem;">
+          <input type="text" name="responder_note" placeholder="{{ tr('Quick note (e.g. En route with mobile patrol, arrived on scene)') }}" style="flex: 1; min-width: 220px; font-size: .88rem; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-sm);">
+        </div>
+        
+        <div class="actions" style="gap: .5rem;">
+          <button type="submit" name="status" value="Responding" class="btn btn-sm btn-outline" style="background: #fef3c7; border-color: #f59e0b; color: #92400e;">
+            🟡 {{ tr("Papunta na (En Route)") }}
+          </button>
+          <button type="submit" name="status" value="Responding" class="btn btn-sm btn-outline" style="background: #fed7aa; border-color: #f97316; color: #9a3412;">
+            🟠 {{ tr("Nasa Lugar na (On Scene)") }}
+          </button>
+          <button type="submit" name="status" value="Resolved" class="btn btn-sm btn-primary" style="background: #10b981; border-color: #10b981;">
+            🟢 {{ tr("Lutas na (Resolved)") }}
+          </button>
+        </div>
+      </form>
+    </div>
+  {% else %}
+    <div class="card" style="text-align: center; padding: 3rem 1.5rem;">
+      <p style="font-size: 1.1rem; color: var(--muted); margin: 0;">🎉 {{ tr("No active emergency dispatches right now. All clear!") }}</p>
+    </div>
+  {% endfor %}
+</section>
+
+<!-- Recently Resolved Section -->
+{% if recent_resolved %}
+  <section class="card" style="margin-top: 2rem;">
+    <div class="card-heading">
+      <div>
+        <p class="eyebrow">{{ tr("RECENT RESOLUTIONS") }}</p>
+        <h2>{{ tr("Recently closed calls") }}</h2>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr("Reference") }}</th>
+            <th>{{ tr("Type") }}</th>
+            <th>{{ tr("Purok") }}</th>
+            <th>{{ tr("Resolved At") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recent_resolved %}
+            <tr>
+              <td><strong>{{ r['ref_code'] }}</strong></td>
+              <td>{{ tr(r['incident_type']) }}</td>
+              <td>{{ r['purok'] }}</td>
+              <td><span class="muted">{{ r['updated_at'] }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

@@ -26,6 +26,12 @@
       <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M10 3.5a1.5 1.5 0 011.5 1.5v3.5H15a1.5 1.5 0 010 3h-3.5V15a1.5 1.5 0 01-3 0v-3.5H5a1.5 1.5 0 010-3h3.5V5A1.5 1.5 0 0110 3.5z"/></svg>
       {{ tr("Aid requests") }}
     </a>
+    <a class="btn btn-outline" href="{{ url_for('admin_scan') }}">
+      📷 {{ tr("QR Scanner") }}
+    </a>
+    <a class="btn btn-outline" href="{{ url_for('responder_portal') }}">
+      🛡️ {{ tr("Responder Queue") }}
+    </a>
   </div>
 </header>
 
@@ -139,16 +145,40 @@
     </div>
   {% endif %}
 
-  <form action="{{ url_for('admin_advisory') }}" method="post" class="form" style="display: flex; flex-direction: column; gap: 1rem;">
+  <!-- Quick PAGASA Typhoon & Weather Alert Presets -->
+  <div style="margin-bottom: 1rem;">
+    <small style="font-weight: 700; text-transform: uppercase; color: var(--muted); font-size: .75rem; letter-spacing: .05em;">
+      {{ tr("Quick Disaster & PAGASA Presets") }}:
+    </small>
+    <div class="quick-chips-wrap" style="margin-top: .4rem;">
+      <button type="button" class="quick-chip" onclick="applyAdvisoryPreset('PAGASA TCWS #1: Strong winds and scattered rains expected within 36 hours. Secure outdoor items.', 'warning');">
+        🌀 Signal #1
+      </button>
+      <button type="button" class="quick-chip" onclick="applyAdvisoryPreset('PAGASA TCWS #2: Gale-force winds and heavy rains within 24 hours. Pre-emptive evacuation advised for low-lying areas.', 'danger');">
+        🌀 Signal #2
+      </button>
+      <button type="button" class="quick-chip" onclick="applyAdvisoryPreset('PAGASA TCWS #3: Destructive storm winds within 18 hours. Immediate evacuation to barangay shelters required.', 'danger');">
+        🌀 Signal #3
+      </button>
+      <button type="button" class="quick-chip" onclick="applyAdvisoryPreset('PAGASA RED RAINFALL WARNING: Severe flooding imminent. Riverside residents must evacuate immediately!', 'danger');">
+        🌧️ Red Rainfall / Flood
+      </button>
+      <button type="button" class="quick-chip" onclick="applyAdvisoryPreset('WEATHER UPDATE: Typhoon has exited our area. Floodwaters receding. Clearing operations underway.', 'info');">
+        ☀️ All Clear
+      </button>
+    </div>
+  </div>
+
+  <form id="advisory-form" action="{{ url_for('admin_advisory') }}" method="post" class="form" style="display: flex; flex-direction: column; gap: 1rem;">
     <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
       <div style="flex: 1; min-width: 260px;">
         <label>{{ tr("Advisory message") }}
-          <input name="message" placeholder="{{ tr('e.g. Typhoon signal #2: Evacuation centers at Elementary School are open.') }}" required>
+          <input id="advisory-msg-input" name="message" placeholder="{{ tr('e.g. Typhoon signal #2: Evacuation centers at Elementary School are open.') }}" required>
         </label>
       </div>
       <div style="width: 180px;">
         <label>{{ tr("Severity level") }}
-          <select name="level">
+          <select id="advisory-level-select" name="level">
             <option value="danger">{{ tr("Danger (Critical)") }}</option>
             <option value="warning" selected>{{ tr("Warning (Alert)") }}</option>
             <option value="info">{{ tr("Info (Advisory)") }}</option>
@@ -165,7 +195,81 @@
   </form>
 </section>
 
-<div class="grid-2" style="margin-top: 2rem;">
+<!-- Evacuation Centers Capacity Command Center -->
+<section class="card" style="margin-top: 2rem;">
+  <div class="card-heading">
+    <div>
+      <p class="eyebrow">{{ tr("DISASTER SHELTER OPERATIONS") }}</p>
+      <h2>{{ tr("Evacuation centers capacity") }}</h2>
+    </div>
+    <span class="badge badge-large badge-neutral">{{ evac_centers|length }} {{ tr("Designated Shelters") }}</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+    {% for ec in evac_centers %}
+      {% set pct = ((ec['current_families'] / ec['capacity_families']) * 100)|round|int if ec['capacity_families'] > 0 else 0 %}
+      <div style="background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem;">
+          <div>
+            <h3 style="margin: 0; font-size: 1.2rem; color: var(--navy);">{{ ec['name'] }}</h3>
+            {% if ec['location'] %}<small class="muted">📍 {{ ec['location'] }}</small>{% endif %}
+            {% if ec['notes'] %}<p style="margin: .35rem 0 0; font-size: .85rem; color: var(--text);">ℹ️ {{ ec['notes'] }}</p>{% endif %}
+          </div>
+          <span class="badge badge-large {% if ec['status'] == 'OPEN' and pct < 80 %}s-responding{% elif ec['status'] == 'OPEN' %}s-acknowledged{% elif ec['status'] == 'FULL' %}s-danger{% else %}badge-neutral{% endif %}">
+            {% if ec['status'] == 'OPEN' %}🟢 {{ tr("Open") }}{% elif ec['status'] == 'FULL' %}🔴 {{ tr("Full") }}{% elif ec['status'] == 'STANDBY' %}🟡 {{ tr("Standby") }}{% else %}⚪ {{ tr("Closed") }}{% endif %}
+          </span>
+        </div>
+
+        <!-- Occupancy Bar -->
+        <div style="margin: 1rem 0;">
+          <div style="display: flex; justify-content: space-between; font-size: .9rem; font-weight: 700; margin-bottom: .4rem;">
+            <span>{{ tr("Headcount") }}: <strong style="color: var(--navy); font-size: 1.1rem;">{{ ec['current_families'] }}</strong> / {{ ec['capacity_families'] }} {{ tr("Families") }}</span>
+            <span style="color: {% if pct >= 100 %}#e11d48{% elif pct >= 80 %}#f59e0b{% else %}#10b981{% endif %}; font-weight: 800;">{{ pct }}%</span>
+          </div>
+          <div style="width: 100%; height: 12px; background: var(--line); border-radius: 9999px; overflow: hidden;">
+            <div style="height: 100%; width: {{ pct if pct <= 100 else 100 }}%; background: {% if pct >= 100 %}#e11d48{% elif pct >= 80 %}#f59e0b{% else %}#10b981{% endif %}; border-radius: 9999px; transition: width .3s ease;"></div>
+          </div>
+        </div>
+
+        <!-- Headcount Quick Increment / Decrement Form -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-top: 1px solid var(--line); padding-top: .85rem; margin-top: .75rem;">
+          <div style="display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;">
+            <span style="font-size: .82rem; font-weight: 700; color: var(--muted); margin-right: .25rem;">{{ tr("Quick adjust") }}:</span>
+            <form action="{{ url_for('admin_evac_adjust', center_id=ec['id']) }}" method="post" style="display: inline; margin: 0;">
+              <input type="hidden" name="delta" value="-5">
+              <button type="submit" class="btn btn-sm btn-outline">-5</button>
+            </form>
+            <form action="{{ url_for('admin_evac_adjust', center_id=ec['id']) }}" method="post" style="display: inline; margin: 0;">
+              <input type="hidden" name="delta" value="-1">
+              <button type="submit" class="btn btn-sm btn-outline">-1</button>
+            </form>
+            <form action="{{ url_for('admin_evac_adjust', center_id=ec['id']) }}" method="post" style="display: inline; margin: 0;">
+              <input type="hidden" name="delta" value="1">
+              <button type="submit" class="btn btn-sm btn-primary">+1</button>
+            </form>
+            <form action="{{ url_for('admin_evac_adjust', center_id=ec['id']) }}" method="post" style="display: inline; margin: 0;">
+              <input type="hidden" name="delta" value="5">
+              <button type="submit" class="btn btn-sm btn-primary">+5</button>
+            </form>
+          </div>
+
+          <!-- Edit Status Form -->
+          <form action="{{ url_for('admin_evac_update', center_id=ec['id']) }}" method="post" class="form inline" style="margin: 0;">
+            <input type="hidden" name="current_families" value="{{ ec['current_families'] }}">
+            <input type="hidden" name="capacity_families" value="{{ ec['capacity_families'] }}">
+            <input type="hidden" name="notes" value="{{ ec['notes'] or '' }}">
+            <select name="status" onchange="this.form.submit();" style="padding: .35rem .6rem; font-size: .85rem; border-radius: var(--radius-sm);">
+              <option value="OPEN" {{ 'selected' if ec['status'] == 'OPEN' }}>🟢 {{ tr("Open") }}</option>
+              <option value="STANDBY" {{ 'selected' if ec['status'] == 'STANDBY' }}>🟡 {{ tr("Standby") }}</option>
+              <option value="FULL" {{ 'selected' if ec['status'] == 'FULL' }}>🔴 {{ tr("Full") }}</option>
+              <option value="CLOSED" {{ 'selected' if ec['status'] == 'CLOSED' }}>⚪ {{ tr("Closed") }}</option>
+            </select>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
   <section class="card">
     <div class="card-heading">
       <div>
@@ -344,5 +448,13 @@
     });
   }
 })();
+
+function applyAdvisoryPreset(msg, level) {
+  const input = document.getElementById('advisory-msg-input');
+  const select = document.getElementById('advisory-level-select');
+  if (input) input.value = msg;
+  if (select) select.value = level;
+  if (input) input.focus();
+}
 </script>
 {% endblock %}

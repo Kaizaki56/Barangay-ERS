@@ -57,10 +57,19 @@
           {{ tr("Track") }}
         </a>
         {% if current_user %}
-          <a class="nav-link {{ 'is-active' if request.endpoint in ['dashboard', 'incidents', 'incident_detail', 'incident_photo', 'assistance_list'] else '' }}" href="{{ url_for('dashboard') }}">
-            <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"/><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z"/></svg>
-            {{ tr("Dashboard") }}
-          </a>
+          {% if current_role == 'responder' %}
+            <a class="nav-link {{ 'is-active' if request.endpoint == 'responder_portal' else '' }}" href="{{ url_for('responder_portal') }}">
+              🛡️ {{ tr("Responder Queue") }}
+            </a>
+          {% else %}
+            <a class="nav-link {{ 'is-active' if request.endpoint in ['dashboard', 'incidents', 'incident_detail', 'incident_photo', 'assistance_list'] else '' }}" href="{{ url_for('dashboard') }}">
+              <svg class="nav-icon" viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"/><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z"/></svg>
+              {{ tr("Dashboard") }}
+            </a>
+            <a class="nav-link {{ 'is-active' if request.endpoint == 'admin_scan' else '' }}" href="{{ url_for('admin_scan') }}">
+              📷 {{ tr("Scanner") }}
+            </a>
+          {% endif %}
           <a class="nav-link nav-signout" href="{{ url_for('logout') }}">{{ tr("Sign out") }}</a>
         {% else %}
           <a class="nav-link {{ 'is-active' if request.endpoint == 'login' else '' }}" href="{{ url_for('login') }}">

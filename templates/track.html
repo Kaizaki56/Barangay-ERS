@@ -68,6 +68,21 @@
         </div>
       {% endif %}
     </div>
+
+    <!-- Digital QR Claim Pass for Assistance Requests -->
+    <div class="track-qr-box" style="margin: 1.5rem 0; padding: 1.25rem; background: var(--surface-alt); border-radius: var(--radius-md); border: 2px dashed var(--line); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <span style="font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);">{{ tr("DIGITAL CLAIM PASS") }}</span>
+        <h4 style="margin: .25rem 0 .4rem; color: var(--navy); font-size: 1.15rem;">📦 {{ tr("Relief Distribution Stub") }}</h4>
+        <p style="margin: 0; font-size: .85rem; color: var(--muted); max-width: 320px;">
+          {{ tr("Present this QR code to barangay workers at the evacuation center or barangay hall to claim food packs or relief goods.") }}
+        </p>
+      </div>
+      <div style="background: #fff; padding: 8px; border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); text-align: center;">
+        <div id="track-qrcode"></div>
+        <small style="display: block; font-family: monospace; font-weight: 700; color: #10233f; margin-top: 4px;">{{ record['ref_code'] }}</small>
+      </div>
+    </div>
   {% endif %}
 
   <div style="margin: 1rem 0;">
@@ -140,6 +155,7 @@
   </form>
 </section>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 function addChipText(btn) {
   const ta = document.querySelector('textarea[name="followup_note"]');
@@ -152,6 +168,32 @@ function addChipText(btn) {
   }
   ta.focus();
 }
+
+// Render Track QR Code if element exists
+(function() {
+  const qrElem = document.getElementById('track-qrcode');
+  if (!qrElem) return;
+  const refCode = "{{ record['ref_code'] if record else '' }}";
+  if (!refCode) return;
+  
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(qrElem, {
+      text: refCode,
+      width: 120,
+      height: 120,
+      colorDark : "#10233f",
+      colorLight : "#ffffff",
+      correctLevel : QRCode.CorrectLevel.M
+    });
+  } else {
+    const img = document.createElement('img');
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(refCode)}`;
+    img.alt = `QR Code for ${refCode}`;
+    img.width = 120;
+    img.height = 120;
+    qrElem.appendChild(img);
+  }
+})();
 </script>
 {% endif %}
 {% endblock %}

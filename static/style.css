@@ -2293,6 +2293,40 @@ tbody tr:hover { background: #f8fafc; }
   font-weight: 600;
 }
 
+/* ---- Evacuation Center Cards ---- */
+.evac-card {
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
+}
+.evac-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+/* ---- Digital QR Claim Stub ---- */
+.qr-claim-stub {
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-lg);
+}
+[data-theme="dark"] .qr-claim-stub,
+[data-theme="dark"] .relief-pass-box {
+  background: #111a2e !important;
+  border-color: #223456 !important;
+}
+
+/* ---- Responder Cards ---- */
+.responder-card {
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
+}
+.responder-card:hover {
+  box-shadow: var(--shadow-md);
+}
+[data-theme="dark"] .responder-card {
+  background: #111a2e;
+  border-color: #223456;
+}
+
+
 
 
 

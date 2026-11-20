@@ -107,6 +107,54 @@
   </div>
 </section>
 
+{% if evac_centers %}
+<section class="section-block" id="evacuation-centers">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">{{ tr("COMMUNITY DISASTER PREPAREDNESS") }}</p>
+      <h2>{{ tr("Live Evacuation Centers") }}</h2>
+    </div>
+    <p>{{ tr("Real-time occupancy status and available capacity across designated barangay evacuation shelters.") }}</p>
+  </div>
+  
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem;">
+    {% for ec in evac_centers %}
+      {% set pct = ((ec['current_families'] / ec['capacity_families']) * 100)|round|int if ec['capacity_families'] > 0 else 0 %}
+      <div class="card evac-card" style="display: flex; flex-direction: column; justify-content: space-between; border-top: 4px solid {% if ec['status'] == 'OPEN' and pct < 80 %}#10b981{% elif ec['status'] == 'OPEN' %}#f59e0b{% elif ec['status'] == 'FULL' %}#e11d48{% else %}#64748b{% endif %};">
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: .6rem;">
+            <div>
+              <h3 style="margin: 0; font-size: 1.15rem; color: var(--navy);">{{ ec['name'] }}</h3>
+              {% if ec['location'] %}<small class="muted">📍 {{ ec['location'] }}</small>{% endif %}
+            </div>
+            <span class="badge badge-large {% if ec['status'] == 'OPEN' and pct < 80 %}s-responding{% elif ec['status'] == 'OPEN' %}s-acknowledged{% elif ec['status'] == 'FULL' %}s-danger{% else %}badge-neutral{% endif %}">
+              {% if ec['status'] == 'OPEN' %}🟢 {{ tr("Open") }}{% elif ec['status'] == 'FULL' %}🔴 {{ tr("Full") }}{% elif ec['status'] == 'STANDBY' %}🟡 {{ tr("Standby") }}{% else %}⚪ {{ tr("Closed") }}{% endif %}
+            </span>
+          </div>
+
+          <!-- Occupancy Meter -->
+          <div style="margin: 1rem 0 .5rem;">
+            <div style="display: flex; justify-content: space-between; font-size: .85rem; font-weight: 700; margin-bottom: .35rem;">
+              <span>{{ tr("Shelter Occupancy") }}</span>
+              <span style="color: var(--navy);">{{ ec['current_families'] }} / {{ ec['capacity_families'] }} {{ tr("Families") }} ({{ pct }}%)</span>
+            </div>
+            <div style="width: 100%; height: 10px; background: var(--line); border-radius: 9999px; overflow: hidden;">
+              <div style="height: 100%; width: {{ pct if pct <= 100 else 100 }}%; background: {% if pct >= 100 %}#e11d48{% elif pct >= 80 %}#f59e0b{% else %}#10b981{% endif %}; border-radius: 9999px; transition: width .3s ease;"></div>
+            </div>
+          </div>
+
+          {% if ec['notes'] %}
+            <p style="font-size: .85rem; color: var(--muted); margin: .75rem 0 0; line-height: 1.4;">
+              ℹ️ {{ ec['notes'] }}
+            </p>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <section class="hotline-section">
   <div class="hotline-intro">
     <p class="eyebrow">{{ tr("SAVE THESE NUMBERS") }}</p>
