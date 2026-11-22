@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script>
     (function() {
-      var saved = localStorage.getItem('app-theme') || localStorage.getItem('beras-theme');
+      var saved = localStorage.getItem('app-theme') || localStorage.getItem('brgy-ers-theme');
       if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
         document.documentElement.setAttribute('data-theme', 'dark');
       }

@@ -52,6 +52,7 @@ FILIPINO = {
     "Incident details": "Mga detalye ng insidente",
     "Type of incident *": "Uri ng insidente *",
     "Purok / Zone": "Purok / Zone",
+    "e.g. Purok 1, Sitio Riverside, Zone 3": "hal. Purok 1, Sitio Riverside, Zone 3",
     "Address / Landmark": "Address / Palatandaan",
     "e.g. Near the basketball court": "hal. Malapit sa covered court",
     "What happened?": "Ano ang nangyari?",

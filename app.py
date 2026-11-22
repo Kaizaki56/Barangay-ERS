@@ -1,5 +1,5 @@
 """
-Barangay Emergency Response & Assistance System (BERAS)
+Barangay Emergency Response & Assistance System (BRGY-ERS)
 
 Run:
     pip install -r requirements.txt
@@ -57,7 +57,8 @@ if CLOUDINARY_URL and CLOUDINARY_AVAILABLE:
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE_URL = os.environ.get("DATABASE_URL")
-DATABASE = os.path.join(BASE_DIR, os.environ.get("DATABASE_PATH", "beras.db"))
+_default_db = "beras.db" if os.path.exists(os.path.join(BASE_DIR, "beras.db")) else "brgy_ers.db"
+DATABASE = os.path.join(BASE_DIR, os.environ.get("DATABASE_PATH", _default_db))
 UPLOAD_DIR = os.environ.get("UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
 
 
@@ -462,7 +463,7 @@ SCHEMA = SCHEMA_SQLITE
 SMS_ENABLED = os.environ.get("SMS_ENABLED", "false").lower() in ("true", "1", "yes")
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "semaphore").lower()
 SEMAPHORE_API_KEY = os.environ.get("SEMAPHORE_API_KEY", "")
-SEMAPHORE_SENDER_NAME = os.environ.get("SEMAPHORE_SENDER_NAME", "BERAS")
+SEMAPHORE_SENDER_NAME = os.environ.get("SEMAPHORE_SENDER_NAME", "BRGY-ERS")
 
 
 def send_sms(to_number, message):
@@ -748,11 +749,11 @@ def report():
         )
         db.commit()
         # SMS notification to resident and barangay emergency responders
-        send_sms(contact, f"BERAS: Report received. Ref Code: {ref}. Type: {itype}. Track your status at {request.host_url}track?ref={ref}")
+        send_sms(contact, f"BRGY-ERS: Report received. Ref Code: {ref}. Type: {itype}. Track your status at {request.host_url}track?ref={ref}")
         if itype in ("Fire", "Medical Emergency", "Flood", "Accident"):
             bg_phone = os.environ.get("HOTLINE_BARANGAY")
             if bg_phone and bg_phone != "0000-000-0000":
-                send_sms(bg_phone, f"[BERAS ALERT] {itype} reported in {f.get('purok')}. Ref: {ref}. Reporter: {name} ({contact})")
+                send_sms(bg_phone, f"[BRGY-ERS ALERT] {itype} reported in {f.get('purok')}. Ref: {ref}. Reporter: {name} ({contact})")
         return redirect(url_for("submitted", ref=ref, draft="report"))
     return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form={})
 
@@ -788,7 +789,7 @@ def assistance():
             ("assistance", assistance_cursor.lastrowid, "Pending", "Request submitted", submitted_at),
         )
         db.commit()
-        send_sms(contact, f"BERAS: Assistance request received. Ref Code: {ref}. Type: {atype}. Track at {request.host_url}track?ref={ref}")
+        send_sms(contact, f"BRGY-ERS: Assistance request received. Ref Code: {ref}. Type: {atype}. Track at {request.host_url}track?ref={ref}")
         return redirect(url_for("submitted", ref=ref))
     return render_template("assistance.html", puroks=PUROKS, types=ASSISTANCE_TYPES, form={})
 
@@ -863,7 +864,7 @@ def track_followup(ref_code):
     if kind == "incident" and record["priority"] in ("Critical", "High"):
         bg_phone = os.environ.get("HOTLINE_BARANGAY")
         if bg_phone and bg_phone != "0000-000-0000":
-            send_sms(bg_phone, f"[BERAS ALERT] Update on {ref_code} ({record['incident_type']}): {note[:100]}")
+            send_sms(bg_phone, f"[BRGY-ERS ALERT] Update on {ref_code} ({record['incident_type']}): {note[:100]}")
 
     flash("Your follow-up update has been recorded for responders.", "success")
     return redirect(url_for("track", ref=ref_code))
@@ -1080,7 +1081,7 @@ def incident_detail(incident_id):
                    VALUES (?,?,?,?,?)""",
                 ("incident", incident_id, status, "Status updated by barangay staff", changed_at),
             )
-            send_sms(row["contact"], f"BERAS: Status for report {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
+            send_sms(row["contact"], f"BRGY-ERS: Status for report {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
         db.commit()
         flash("Incident updated.", "success")
         return redirect(url_for("incident_detail", incident_id=incident_id))
@@ -1156,7 +1157,7 @@ def assistance_update(req_id):
                VALUES (?,?,?,?,?)""",
             ("assistance", req_id, status, "Status updated by barangay staff", changed_at),
         )
-        send_sms(row["contact"], f"BERAS: Aid request {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
+        send_sms(row["contact"], f"BRGY-ERS: Aid request {row['ref_code']} is now '{status}'. Track at {request.host_url}track?ref={row['ref_code']}")
     db.commit()
     flash("Assistance request updated.", "success")
     return redirect(url_for("assistance_list"))
@@ -1356,7 +1357,7 @@ def api_assistance_claim(ref_code):
         ("assistance", req["id"], "Released", note, t_now)
     )
     db.commit()
-    send_sms(req["contact"], f"BERAS: Relief goods for {ref_code} ({req['assistance_type']}) have been claimed. Thank you!")
+    send_sms(req["contact"], f"BRGY-ERS: Relief goods for {ref_code} ({req['assistance_type']}) have been claimed. Thank you!")
     return jsonify({
         "success": True,
         "message": f"Successfully distributed! Relief goods marked as Released for {req['resident_name']}.",
@@ -1411,7 +1412,7 @@ def responder_update_status(incident_id):
         ("incident", incident_id, new_status, history_note, t_now)
     )
     db.commit()
-    send_sms(row["contact"], f"BERAS: Responders are now '{new_status}' for your report {row['ref_code']}.")
+    send_sms(row["contact"], f"BRGY-ERS: Responders are now '{new_status}' for your report {row['ref_code']}.")
     flash(f"Incident {row['ref_code']} updated to '{new_status}'.", "success")
     return redirect(url_for("responder_portal"))
 

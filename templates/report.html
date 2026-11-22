@@ -48,9 +48,10 @@
         </select>
       </label>
       <label>{{ tr("Purok / Zone") }}
-        <select name="purok">
-          {% for p in puroks %}<option value="{{ p }}" {{ 'selected' if form.get('purok')==p }}>{{ p }}</option>{% endfor %}
-        </select>
+        <input name="purok" list="purok-list" value="{{ form.get('purok','') }}" placeholder="{{ tr('e.g. Purok 1, Sitio Riverside, Zone 3') }}" autocomplete="off">
+        <datalist id="purok-list">
+          {% for p in puroks %}<option value="{{ p }}">{% endfor %}
+        </datalist>
       </label>
       <label class="form-grid-wide">{{ tr("Address / Landmark") }}
         <input name="address" autocomplete="street-address" value="{{ form.get('address','') }}" placeholder="{{ tr('e.g. Near the basketball court, Purok 2') }}">
