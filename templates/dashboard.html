@@ -37,28 +37,28 @@
 
 <div class="stats">
   <div class="stat stat-critical">
-    <span>{{ stats.open_incidents }}</span>
+    <span id="stat-open-incidents">{{ stats.open_incidents }}</span>
     <small>{{ tr("Open incidents") }}</small>
     <i aria-hidden="true">
       <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
     </i>
   </div>
   <div class="stat">
-    <span>{{ stats.total_incidents }}</span>
+    <span id="stat-total-incidents">{{ stats.total_incidents }}</span>
     <small>{{ tr("Total incidents") }}</small>
     <i aria-hidden="true">
       <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clip-rule="evenodd"/></svg>
     </i>
   </div>
   <div class="stat stat-warning">
-    <span>{{ stats.pending_assist }}</span>
+    <span id="stat-pending-assist">{{ stats.pending_assist }}</span>
     <small>{{ tr("Pending aid requests") }}</small>
     <i aria-hidden="true">
       <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/></svg>
     </i>
   </div>
   <div class="stat">
-    <span>{{ stats.total_assist }}</span>
+    <span id="stat-total-assist">{{ stats.total_assist }}</span>
     <small>{{ tr("Total aid requests") }}</small>
     <i aria-hidden="true">
       <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/></svg>
@@ -73,6 +73,17 @@
   </div>
   <button type="button" class="audio-toggle-btn" id="audio-alert-btn" title="{{ tr('Toggle audio chime for emergencies') }}">
     <span id="audio-icon">🔊</span>
+    <span id="audio-btn-label">{{ tr("Audio Alert: ON") }}</span>
+  </button>
+</div>
+
+<div id="live-alert-toast" style="display: none; margin: 1rem 0; padding: .85rem 1.25rem; background: #ffe4e6; border-left: 5px solid #e11d48; border-radius: var(--radius-sm); color: #9f1239; font-weight: 700; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; box-shadow: 0 4px 12px rgba(225, 29, 72, .2);">
+  <div style="display: flex; align-items: center; gap: .6rem;">
+    <span style="font-size: 1.4rem;">🚨</span>
+    <span id="live-alert-text">New emergency incident reported!</span>
+  </div>
+  <a id="live-alert-link" href="#" class="btn btn-sm btn-danger" style="background: #e11d48; border-color: #e11d48;">{{ tr("View Incident") }}</a>
+</div>
     <span id="audio-btn-label">{{ tr("Audio Alert: ON") }}</span>
   </button>
 </div>
@@ -303,7 +314,7 @@
             <th>{{ tr("Status") }}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody id="recent-incidents-tbody">
           {% for r in recent %}
             <tr>
               <td><a class="table-link" href="{{ url_for('incident_detail', incident_id=r['id']) }}"><strong>{{ r['ref_code'] }}</strong></a></td>
@@ -531,14 +542,17 @@
 
 })();
 
-// Dispatch Audio Alert Chime
+// Dispatch Audio Alert Chime & Siren
+let audioAlertEnabled = true;
+let playDispatchChime = function() {};
+let playEmergencySiren = function() {};
+
 (function() {
-  let audioAlertEnabled = true;
   const audioBtn = document.getElementById('audio-alert-btn');
   const audioIcon = document.getElementById('audio-icon');
   const audioLabel = document.getElementById('audio-btn-label');
 
-  function playDispatchChime() {
+  playDispatchChime = function() {
     if (!audioAlertEnabled) return;
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -549,14 +563,36 @@
       osc.type = 'sine';
       osc.frequency.setValueAtTime(880, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.35);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.setValueAtTime(0.25, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.35);
     } catch (e) {}
-  }
+  };
+
+  playEmergencySiren = function() {
+    if (!audioAlertEnabled) return;
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(960, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(600, ctx.currentTime + 0.3);
+      osc.frequency.linearRampToValueAtTime(960, ctx.currentTime + 0.6);
+      osc.frequency.linearRampToValueAtTime(600, ctx.currentTime + 0.9);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 1.0);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 1.0);
+    } catch (e) {}
+  };
 
   if (audioBtn) {
     audioBtn.addEventListener('click', () => {
@@ -573,6 +609,86 @@
       }
     });
   }
+})();
+
+// Real-Time Live Sync Engine for Incoming Phone Reports
+(function() {
+  let lastKnownIncidentId = {{ recent[0]['id'] if recent else 0 }};
+  const toast = document.getElementById('live-alert-toast');
+  const toastText = document.getElementById('live-alert-text');
+  const toastLink = document.getElementById('live-alert-link');
+  const tbody = document.getElementById('recent-incidents-tbody');
+
+  // Request browser notification permission so staff gets alerted even when in another window/tab
+  if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+
+  async function checkLiveUpdates() {
+    try {
+      const res = await fetch('/api/dashboard/live');
+      if (!res.ok) return;
+      const data = await res.json();
+
+      // Update counters in real time
+      const openEl = document.getElementById('stat-open-incidents');
+      const totalEl = document.getElementById('stat-total-incidents');
+      const pendingEl = document.getElementById('stat-pending-assist');
+      const totalAssistEl = document.getElementById('stat-total-assist');
+
+      if (openEl) openEl.textContent = data.open_incidents;
+      if (totalEl) totalEl.textContent = data.total_incidents;
+      if (pendingEl) pendingEl.textContent = data.pending_assist;
+      if (totalAssistEl) totalAssistEl.textContent = data.total_assist;
+
+      // Detect new incoming incident from phone/app
+      if (data.latest_incident_id > lastKnownIncidentId) {
+        const newInc = data.recent[0];
+        lastKnownIncidentId = data.latest_incident_id;
+
+        // 1. Play loud siren alert
+        playEmergencySiren();
+
+        // 2. Desktop Web Push Notification
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("🚨 NEW EMERGENCY REPORT", {
+            body: `${newInc.incident_type} reported in ${newInc.purok || ''} (${newInc.ref_code})`,
+            icon: "/static/icons/app-192.png"
+          });
+        }
+
+        // 3. Dropdown Banner Toast
+        if (toast && toastText && toastLink) {
+          toastText.textContent = `🚨 NEW EMERGENCY: ${newInc.incident_type} reported in ${newInc.purok || 'Barangay'} (${newInc.ref_code}) — Just now!`;
+          toastLink.href = `/admin/incidents/${newInc.id}`;
+          toast.style.display = 'flex';
+        }
+
+        // 4. Prepend to Recent Incidents Table
+        if (tbody) {
+          const emptyRow = tbody.querySelector('.empty-state');
+          if (emptyRow && emptyRow.parentElement) {
+            emptyRow.parentElement.remove();
+          }
+          const tr = document.createElement('tr');
+          tr.style.background = 'rgba(225, 29, 72, .12)';
+          tr.style.transition = 'background 2s ease';
+          tr.innerHTML = `
+            <td><a class="table-link" href="/admin/incidents/${newInc.id}"><strong style="color: #e11d48;">${newInc.ref_code} 🚨</strong></a></td>
+            <td><strong>${newInc.incident_type}</strong></td>
+            <td><span class="badge s-${(newInc.status || 'reported').toLowerCase()}">${newInc.status || 'Reported'}</span></td>
+          `;
+          tbody.insertBefore(tr, tbody.firstChild);
+          setTimeout(() => { tr.style.background = 'transparent'; }, 4000);
+        }
+      }
+    } catch (e) {
+      // Quiet fail on network hiccup
+    }
+  }
+
+  // Poll every 4 seconds for live interaction
+  setInterval(checkLiveUpdates, 4000);
 })();
 
 function applyAdvisoryPreset(msg, level) {

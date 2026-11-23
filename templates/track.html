@@ -21,13 +21,23 @@
 <section class="card track-result">
   <div class="track-result-heading">
     <div>
-      <p class="eyebrow">{{ tr("REQUEST FOUND") }}</p>
+      <div style="display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem;">
+        <p class="eyebrow" style="margin: 0;">{{ tr("REQUEST FOUND") }}</p>
+        <span class="live-sync-pill" style="display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; color: #10b981; font-weight: 700; background: rgba(16, 185, 129, .12); padding: .15rem .55rem; border-radius: 9999px;">
+          <span class="live-dot" aria-hidden="true"></span> {{ tr("Live Sync Active") }}
+        </span>
+      </div>
       <h2>{{ record['ref_code'] }}</h2>
     </div>
-    <span class="badge badge-large s-{{ record['status']|lower }}">{{ tr(record['status']) }}</span>
+    <span id="track-status-badge" class="badge badge-large s-{{ record['status']|lower }}">{{ tr(record['status']) }}</span>
+  </div>
+
+  <div id="track-live-alert" style="display: none; margin: 1rem 0; padding: .75rem 1rem; border-radius: var(--radius-sm); font-weight: 700; background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46;">
+    <span id="track-live-alert-text">✓ Status updated in real time!</span>
   </div>
 
   {% set cur_status = record['status']|lower %}
+  <div id="stepper-container">
   {% if kind == 'incident' %}
     <div class="status-stepper" aria-label="{{ tr('Incident progress') }}">
       <div class="stepper-step {{ 'is-done' if cur_status in ['acknowledged', 'responding', 'resolved', 'closed'] else ('is-active' if cur_status == 'reported' else '') }}">
@@ -84,6 +94,7 @@
       </div>
     </div>
   {% endif %}
+  </div>
 
   <div style="margin: 1rem 0;">
     {% if kind == 'incident' %}
@@ -101,34 +112,34 @@
         {% if record['household_members'] %} · <span class="muted">{{ record['household_members'] }} {{ tr("Household members")|lower }}</span>{% endif %}
       </p>
     {% endif %}
-    <p class="muted" style="margin: 0;">{{ tr("Filed") }} {{ record['created_at'] }} · {{ tr("Last update") }} {{ record['updated_at'] }}</p>
+    <p class="muted" style="margin: 0;">{{ tr("Filed") }} {{ record['created_at'] }} · {{ tr("Last update") }} <span id="record-last-update">{{ record['updated_at'] }}</span></p>
   </div>
 
-  {% if record['admin_notes'] %}
-    <div class="staff-note">
-      <strong>{{ tr("Note from the barangay") }}</strong>
-      <p>{{ record['admin_notes'] }}</p>
-    </div>
-  {% endif %}
+  <div id="staff-note-container">
+    {% if record['admin_notes'] %}
+      <div class="staff-note">
+        <strong>{{ tr("Note from the barangay") }}</strong>
+        <p>{{ record['admin_notes'] }}</p>
+      </div>
+    {% endif %}
+  </div>
 
   <section class="timeline-section" aria-labelledby="timeline-heading">
     <h3 id="timeline-heading">{{ tr("Status history") }}</h3>
-    {% if history %}
-      <ol class="status-timeline">
-        {% for item in history %}
-          <li class="{{ 'is-current' if loop.last else '' }}">
-            <span class="timeline-marker" aria-hidden="true"></span>
-            <div class="timeline-entry {{ 'resident-update' if item['status'] == 'Resident Update' else '' }}">
-              <strong>{{ tr(item['status']) }}</strong>
-              <time datetime="{{ item['changed_at']|replace(' ', 'T') }}">{{ item['changed_at'] }}</time>
-              {% if item['note'] %}<p>{{ tr(item['note']) }}</p>{% endif %}
-            </div>
-          </li>
-        {% endfor %}
-      </ol>
-    {% else %}
-      <p class="muted">{{ tr("Status history will appear here when the barangay updates your request.") }}</p>
-    {% endif %}
+    <ol id="status-timeline-list" class="status-timeline">
+      {% for item in history %}
+        <li class="{{ 'is-current' if loop.last else '' }}">
+          <span class="timeline-marker" aria-hidden="true"></span>
+          <div class="timeline-entry {{ 'resident-update' if item['status'] == 'Resident Update' else '' }}">
+            <strong>{{ tr(item['status']) }}</strong>
+            <time datetime="{{ item['changed_at']|replace(' ', 'T') }}">{{ item['changed_at'] }}</time>
+            {% if item['note'] %}<p>{{ tr(item['note']) }}</p>{% endif %}
+          </div>
+        </li>
+      {% else %}
+        <li id="no-history-msg" class="muted" style="list-style: none;">{{ tr("Status history will appear here when the barangay updates your request.") }}</li>
+      {% endfor %}
+    </ol>
   </section>
 
   <form action="{{ url_for('track_followup', ref_code=record['ref_code']) }}" method="post" class="followup-card">
@@ -193,6 +204,139 @@ function addChipText(btn) {
     img.height = 120;
     qrElem.appendChild(img);
   }
+})();
+
+// Real-Time Live Status Sync for Mobile & Web
+(function() {
+  const refCode = "{{ record['ref_code'] if record else '' }}";
+  const kind = "{{ kind }}";
+  if (!refCode) return;
+
+  let currentStatus = "{{ record['status'] if record else '' }}";
+  let currentNotes = {{ (record['admin_notes'] or '')|tojson }};
+  let historyCount = {{ history|length }};
+
+  const badgeEl = document.getElementById('track-status-badge');
+  const alertBox = document.getElementById('track-live-alert');
+  const alertText = document.getElementById('track-live-alert-text');
+  const lastUpdateEl = document.getElementById('record-last-update');
+  const notesContainer = document.getElementById('staff-note-container');
+  const timelineList = document.getElementById('status-timeline-list');
+
+  function updateStepper(st, k) {
+    const s = st.toLowerCase();
+    const steps = document.querySelectorAll('#track-stepper .stepper-step');
+    if (!steps.length) return;
+
+    if (k === 'incident') {
+      const order = ['reported', 'acknowledged', 'responding', 'resolved'];
+      const curIdx = order.indexOf(s);
+      steps.forEach((step, idx) => {
+        step.classList.remove('is-done', 'is-active');
+        if (s === 'closed' || (curIdx !== -1 && idx < curIdx)) {
+          step.classList.add('is-done');
+        } else if (idx === curIdx) {
+          step.classList.add(idx === order.length - 1 ? 'is-done' : '', 'is-active');
+        }
+      });
+    } else {
+      const order = ['pending', 'approved', 'released'];
+      const curIdx = order.indexOf(s);
+      steps.forEach((step, idx) => {
+        step.classList.remove('is-done', 'is-active');
+        if (curIdx !== -1 && idx < curIdx) {
+          step.classList.add('is-done');
+        } else if (idx === curIdx) {
+          step.classList.add(idx === order.length - 1 ? 'is-done' : '', 'is-active');
+        }
+      });
+    }
+  }
+
+  async function pollStatus() {
+    try {
+      const res = await fetch(`/api/track/live/${encodeURIComponent(refCode)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.found) return;
+
+      // Detect status change from staff or responder
+      if (data.status !== currentStatus) {
+        currentStatus = data.status;
+
+        // 1. Update Badge
+        if (badgeEl) {
+          badgeEl.textContent = data.status;
+          badgeEl.className = `badge badge-large s-${data.status.toLowerCase()}`;
+        }
+
+        // 2. Advance Stepper
+        updateStepper(data.status, kind);
+
+        // 3. Play gentle sound & vibrate phone
+        try {
+          if (navigator.vibrate) navigator.vibrate([150, 75, 150]);
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+          osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        } catch (e) {}
+
+        // 4. Show live alert banner
+        if (alertBox && alertText) {
+          alertText.innerHTML = `✓ <strong>Status Updated:</strong> Barangay responders are now <u>${data.status}</u>!`;
+          alertBox.style.display = 'block';
+        }
+      }
+
+      // Update timestamp
+      if (lastUpdateEl && data.updated_at) {
+        lastUpdateEl.textContent = data.updated_at;
+      }
+
+      // Update admin notes
+      if (data.admin_notes !== currentNotes) {
+        currentNotes = data.admin_notes;
+        if (notesContainer) {
+          notesContainer.innerHTML = data.admin_notes ? `
+            <div class="staff-note">
+              <strong>Note from the barangay</strong>
+              <p>${data.admin_notes}</p>
+            </div>
+          ` : '';
+        }
+      }
+
+      // Update timeline
+      if (data.history && data.history.length > historyCount) {
+        historyCount = data.history.length;
+        if (timelineList) {
+          const noMsg = document.getElementById('no-history-msg');
+          if (noMsg) noMsg.remove();
+          timelineList.innerHTML = data.history.map((item, idx) => `
+            <li class="${idx === data.history.length - 1 ? 'is-current' : ''}">
+              <span class="timeline-marker" aria-hidden="true"></span>
+              <div class="timeline-entry ${item.status === 'Resident Update' ? 'resident-update' : ''}">
+                <strong>${item.status}</strong>
+                <time datetime="${item.changed_at.replace(' ', 'T')}">${item.changed_at}</time>
+                ${item.note ? `<p>${item.note}</p>` : ''}
+              </div>
+            </li>
+          `).join('');
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Poll every 4 seconds for live sync
+  setInterval(pollStatus, 4000);
 })();
 </script>
 {% endif %}

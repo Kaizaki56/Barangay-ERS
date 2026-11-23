@@ -1256,6 +1256,104 @@ def api_assistance():
     return jsonify([dict(r) for r in rows])
 
 
+# ---- Live Sync APIs for Instant Web <-> Mobile App Interaction -----------
+@app.route("/api/dashboard/live")
+@login_required
+def api_dashboard_live():
+    db = get_db()
+    latest_id_row = db.execute("SELECT MAX(id) FROM incidents").fetchone()
+    latest_id = latest_id_row[0] if latest_id_row and latest_id_row[0] else 0
+    open_incidents = db.execute("SELECT COUNT(*) FROM incidents WHERE status NOT IN ('Resolved','Closed')").fetchone()[0]
+    total_incidents = db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0]
+    pending_assist = db.execute("SELECT COUNT(*) FROM assistance_requests WHERE status = 'Pending'").fetchone()[0]
+    total_assist = db.execute("SELECT COUNT(*) FROM assistance_requests").fetchone()[0]
+    
+    recent = [
+        dict(r) for r in db.execute(
+            """SELECT id, ref_code, incident_type, priority, status, purok, reporter_name, contact, created_at 
+               FROM incidents ORDER BY id DESC LIMIT 6"""
+        ).fetchall()
+    ]
+    map_incidents = [
+        dict(r) for r in db.execute(
+            """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
+                      priority, status, reporter_name, contact, created_at
+               FROM incidents
+               WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND status NOT IN ('Resolved', 'Closed')
+               ORDER BY id DESC LIMIT 60"""
+        ).fetchall()
+    ]
+    return jsonify({
+        "latest_incident_id": latest_id,
+        "open_incidents": open_incidents,
+        "total_incidents": total_incidents,
+        "pending_assist": pending_assist,
+        "total_assist": total_assist,
+        "recent": recent,
+        "map_incidents": map_incidents,
+        "server_time": now(),
+    })
+
+
+@app.route("/api/track/live/<ref_code>")
+def api_track_live(ref_code):
+    ref = ref_code.strip().upper()
+    db = get_db()
+    record = db.execute("SELECT * FROM incidents WHERE ref_code = ?", (ref,)).fetchone()
+    kind = "incident"
+    if not record:
+        record = db.execute("SELECT * FROM assistance_requests WHERE ref_code = ?", (ref,)).fetchone()
+        kind = "assistance"
+    if not record:
+        return jsonify({"found": False}), 404
+        
+    history = db.execute(
+        """SELECT status, note, changed_at FROM status_history
+           WHERE record_type = ? AND record_id = ? ORDER BY id ASC""",
+        (kind, record["id"]),
+    ).fetchall()
+    
+    return jsonify({
+        "found": True,
+        "kind": kind,
+        "ref_code": record["ref_code"],
+        "status": record["status"],
+        "priority": record.get("priority", "Medium") if kind == "incident" else None,
+        "admin_notes": record.get("admin_notes", ""),
+        "assigned_to": record.get("assigned_to", "") if kind == "incident" else None,
+        "updated_at": record["updated_at"],
+        "created_at": record["created_at"],
+        "history": [dict(h) for h in history]
+    })
+
+
+@app.route("/api/responder/live")
+@login_required
+def api_responder_live():
+    db = get_db()
+    open_incidents = [
+        dict(r) for r in db.execute(
+            """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
+                      priority, status, reporter_name, contact, description, created_at
+               FROM incidents 
+               WHERE status NOT IN ('Resolved', 'Closed')
+               ORDER BY CASE priority 
+                   WHEN 'Critical' THEN 1 
+                   WHEN 'High' THEN 2 
+                   WHEN 'Medium' THEN 3 
+                   ELSE 4 END, id DESC"""
+        ).fetchall()
+    ]
+    latest_id_row = db.execute("SELECT MAX(id) FROM incidents").fetchone()
+    latest_id = latest_id_row[0] if latest_id_row and latest_id_row[0] else 0
+    return jsonify({
+        "latest_incident_id": latest_id,
+        "open_count": len(open_incidents),
+        "incidents": open_incidents,
+        "server_time": now(),
+    })
+
+
 # ---- Evacuation Centers Admin Routes --------------------------------------
 @app.route("/admin/evacuation/<int:center_id>/adjust", methods=["POST"])
 @login_required
