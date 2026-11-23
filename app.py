@@ -464,46 +464,78 @@ SMS_ENABLED = os.environ.get("SMS_ENABLED", "false").lower() in ("true", "1", "y
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER", "semaphore").lower()
 SEMAPHORE_API_KEY = os.environ.get("SEMAPHORE_API_KEY", "")
 SEMAPHORE_SENDER_NAME = os.environ.get("SEMAPHORE_SENDER_NAME", "BRGY-ERS")
+RESPONDER_NUMBERS = os.environ.get("RESPONDER_NUMBERS", "")
+
+
+def sanitize_ph_phone(phone):
+    """Sanitize Philippine phone numbers by stripping dashes, spaces, and formatting to 09XXXXXXXXX."""
+    if not phone:
+        return ""
+    digits = re.sub(r"\D", "", str(phone))
+    if digits.startswith("639") and len(digits) == 12:
+        return "0" + digits[2:]
+    if digits.startswith("9") and len(digits) == 10:
+        return "0" + digits
+    return digits
 
 
 def send_sms(to_number, message):
-    if not to_number or not message:
+    clean_to = sanitize_ph_phone(to_number)
+    if not clean_to or not message:
         return False
     # Always print SMS dispatch log for tracking and local development
-    print(f"[SMS Notification Log] TO: {to_number} | MESSAGE: {message}")
+    print(f"[SMS Notification Log] TO: {clean_to} (raw: {to_number}) | MESSAGE: {message}")
     if not SMS_ENABLED:
         return True
     try:
         if SMS_PROVIDER == "semaphore" and SEMAPHORE_API_KEY:
             data = urllib.parse.urlencode({
                 "apikey": SEMAPHORE_API_KEY,
-                "number": to_number,
+                "number": clean_to,
                 "message": message,
                 "sendername": SEMAPHORE_SENDER_NAME
             }).encode("utf-8")
             req = urllib.request.Request("https://api.semaphore.co/api/v4/messages", data=data)
-            with urllib.request.urlopen(req, timeout=5) as response:
-                return response.status == 200
+            with urllib.request.urlopen(req, timeout=8) as response:
+                resp_body = response.read().decode("utf-8", errors="ignore")
+                print(f"[Semaphore SMS Success] Sent to {clean_to}: {resp_body[:100]}")
+                return response.status in (200, 201)
         elif SMS_PROVIDER == "twilio":
             account_sid = os.environ.get("TWILIO_ACCOUNT_SID")
             auth_token = os.environ.get("TWILIO_AUTH_TOKEN")
             from_number = os.environ.get("TWILIO_FROM_NUMBER")
             if account_sid and auth_token and from_number:
+                intl_number = "+63" + clean_to[1:] if clean_to.startswith("0") else ("+" + clean_to)
                 url = f"https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages.json"
                 data = urllib.parse.urlencode({
-                    "To": to_number,
+                    "To": intl_number,
                     "From": from_number,
                     "Body": message
                 }).encode("utf-8")
                 req = urllib.request.Request(url, data=data)
                 credentials = f"{account_sid}:{auth_token}".encode("ascii")
                 req.add_header("Authorization", f"Basic {base64.b64encode(credentials).decode('ascii')}")
-                with urllib.request.urlopen(req, timeout=5) as response:
+                with urllib.request.urlopen(req, timeout=8) as response:
                     return response.status in (200, 201)
     except Exception as e:
-        print(f"[SMS Notification Error] Failed to send SMS to {to_number}: {e}")
+        print(f"[SMS Notification Error] Failed to send SMS to {clean_to}: {e}")
         return False
     return True
+
+
+def alert_responders(message):
+    """Broadcast an SMS alert to all configured barangay responder mobile numbers."""
+    target_numbers = []
+    bg_phone = os.environ.get("HOTLINE_BARANGAY")
+    if bg_phone and bg_phone != "0000-000-0000":
+        target_numbers.append(bg_phone)
+    if RESPONDER_NUMBERS:
+        for num in RESPONDER_NUMBERS.split(","):
+            cleaned = num.strip()
+            if cleaned and cleaned not in target_numbers:
+                target_numbers.append(cleaned)
+    for num in target_numbers:
+        send_sms(num, message)
 
 
 def init_db():
@@ -751,9 +783,7 @@ def report():
         # SMS notification to resident and barangay emergency responders
         send_sms(contact, f"BRGY-ERS: Report received. Ref Code: {ref}. Type: {itype}. Track your status at {request.host_url}track?ref={ref}")
         if itype in ("Fire", "Medical Emergency", "Flood", "Accident"):
-            bg_phone = os.environ.get("HOTLINE_BARANGAY")
-            if bg_phone and bg_phone != "0000-000-0000":
-                send_sms(bg_phone, f"[BRGY-ERS ALERT] {itype} reported in {f.get('purok')}. Ref: {ref}. Reporter: {name} ({contact})")
+            alert_responders(f"[BRGY-ERS ALERT] {itype} reported in {f.get('purok')}. Ref: {ref}. Reporter: {name} ({contact})")
         return redirect(url_for("submitted", ref=ref, draft="report"))
     return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form={})
 
@@ -862,9 +892,7 @@ def track_followup(ref_code):
     db.commit()
 
     if kind == "incident" and record["priority"] in ("Critical", "High"):
-        bg_phone = os.environ.get("HOTLINE_BARANGAY")
-        if bg_phone and bg_phone != "0000-000-0000":
-            send_sms(bg_phone, f"[BRGY-ERS ALERT] Update on {ref_code} ({record['incident_type']}): {note[:100]}")
+        alert_responders(f"[BRGY-ERS ALERT] Update on {ref_code} ({record['incident_type']}): {note[:100]}")
 
     flash("Your follow-up update has been recorded for responders.", "success")
     return redirect(url_for("track", ref=ref_code))
