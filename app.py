@@ -103,12 +103,21 @@ ASSISTANCE_TYPES = os.environ.get(
 ).split(",")
 INCIDENT_STATUSES = ["Reported", "Acknowledged", "Responding", "Resolved", "Closed"]
 ASSISTANCE_STATUSES = ["Pending", "Approved", "Released", "Denied"]
+
+
+def configured_hotline(name, default):
+    value = os.environ.get(name, "").strip()
+    if not value or value == "0000-000-0000":
+        return default
+    return value
+
+
 HOTLINES = [
     ("Emergency (National)", os.environ.get("HOTLINE_911", "911")),
-    ("Barangay Hall", os.environ.get("HOTLINE_BARANGAY", "0000-000-0000")),
-    ("BFP (Fire)", os.environ.get("HOTLINE_BFP", "0000-000-0000")),
-    ("PNP (Police)", os.environ.get("HOTLINE_PNP", "0000-000-0000")),
-    ("Rescue / Ambulance", os.environ.get("HOTLINE_AMBULANCE", "0000-000-0000")),
+    ("Barangay Hall", configured_hotline("HOTLINE_BARANGAY", "0953-492-0006")),
+    ("BFP (Fire)", configured_hotline("HOTLINE_BFP", "0930-214-6482")),
+    ("PNP (Police)", configured_hotline("HOTLINE_PNP", "0970-976-2888")),
+    ("Rescue / Ambulance", configured_hotline("HOTLINE_AMBULANCE", "0912-244-1474")),
 ]
 PRIORITIES = ["Low", "Medium", "High", "Critical"]
 

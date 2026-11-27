@@ -29,6 +29,14 @@ services:
         value: "#b83c34"
       - key: DATABASE_PATH
         value: beras.db
+      - key: HOTLINE_BARANGAY
+        value: "0953-492-0006"
+      - key: HOTLINE_BFP
+        value: "0930-214-6482"
+      - key: HOTLINE_PNP
+        value: "0970-976-2888"
+      - key: HOTLINE_AMBULANCE
+        value: "0912-244-1474"
 
 databases:
   - name: barangay-ers-db
