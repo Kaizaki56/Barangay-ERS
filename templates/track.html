@@ -32,14 +32,14 @@
     <span id="track-status-badge" class="badge badge-large s-{{ record['status']|lower }}">{{ tr(record['status']) }}</span>
   </div>
 
-  <div id="track-live-alert" style="display: none; margin: 1rem 0; padding: .75rem 1rem; border-radius: var(--radius-sm); font-weight: 700; background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46;">
+  <div id="track-live-alert" class="track-live-alert" style="display: none;">
     <span id="track-live-alert-text">✓ Status updated in real time!</span>
   </div>
 
   {% set cur_status = record['status']|lower %}
   <div id="stepper-container">
   {% if kind == 'incident' %}
-    <div class="status-stepper" aria-label="{{ tr('Incident progress') }}">
+    <div class="status-stepper" id="track-stepper" aria-label="{{ tr('Incident progress') }}">
       <div class="stepper-step {{ 'is-done' if cur_status in ['acknowledged', 'responding', 'resolved', 'closed'] else ('is-active' if cur_status == 'reported' else '') }}">
         <div class="stepper-bullet">1</div>
         <div class="stepper-label">{{ tr("Reported") }}</div>
@@ -58,7 +58,7 @@
       </div>
     </div>
   {% else %}
-    <div class="status-stepper" aria-label="{{ tr('Assistance request progress') }}">
+    <div class="status-stepper" id="track-stepper" aria-label="{{ tr('Assistance request progress') }}">
       <div class="stepper-step {{ 'is-done' if cur_status in ['approved', 'released'] else ('is-active' if cur_status == 'pending' else '') }}">
         <div class="stepper-bullet">1</div>
         <div class="stepper-label">{{ tr("Pending") }}</div>

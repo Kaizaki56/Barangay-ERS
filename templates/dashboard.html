@@ -198,7 +198,7 @@
           <input id="advisory-msg-input" name="message" placeholder="{{ tr('e.g. Typhoon signal #2: Evacuation centers at Elementary School are open.') }}" required>
         </label>
       </div>
-      <div style="width: 180px;">
+      <div class="advisory-severity-field">
         <label>{{ tr("Severity level") }}
           <select id="advisory-level-select" name="level">
             <option value="danger">{{ tr("Danger (Critical)") }}</option>
@@ -207,8 +207,8 @@
           </select>
         </label>
       </div>
-      <div style="align-self: flex-end;">
-        <button type="submit" class="btn btn-primary" style="height: 44px;">
+      <div class="advisory-submit-field">
+        <button type="submit" class="btn btn-primary" style="height: 48px; width: 100%;">
           <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/></svg>
           {{ tr("Broadcast to residents") }}
         </button>
@@ -294,6 +294,8 @@
     {% endfor %}
   </div>
 </section>
+
+<div class="grid-2" style="margin-top: 2rem;">
   <section class="card">
     <div class="card-heading">
       <div>
