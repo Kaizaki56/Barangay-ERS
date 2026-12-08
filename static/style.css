@@ -2028,10 +2028,24 @@ tbody tr:hover { background: #f8fafc; }
   .hotline-card { padding: .4rem 1rem; }
   .hotlines li { flex-direction: column; align-items: flex-start; gap: .5rem; }
   .hotline-number { width: 100%; justify-content: space-between; }
-  .form-step-bar { padding: .65rem .85rem; gap: .35rem; margin-bottom: 1.25rem; }
-  .form-step-item { font-size: .74rem; gap: .35rem; }
-  .form-step-dot { width: 22px; height: 22px; font-size: .7rem; flex-shrink: 0; }
-  .form-step-sep { margin: 0 .15rem; }
+  .form-step-bar {
+    padding: .35rem;
+    gap: .25rem;
+    margin-bottom: 1.25rem;
+  }
+  .form-step-item {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    padding: .5rem .35rem;
+    font-size: .72rem;
+    gap: .3rem;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .form-step-dot { width: 24px; height: 24px; font-size: .72rem; flex-shrink: 0; }
+  .form-step-sep { display: none; }
   .photo-preview-wrap { flex-direction: column; align-items: flex-start; }
   .photo-preview-info { min-width: 0; width: 100%; overflow-wrap: anywhere; }
   .dispatch-map { height: 290px; }
@@ -2287,23 +2301,39 @@ tbody tr:hover { background: #f8fafc; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .5rem;
-  margin-bottom: 2rem;
-  padding: .9rem 1.4rem;
-  border-radius: var(--radius-md);
-  background: var(--card);
+  gap: .4rem;
+  margin-bottom: 1.75rem;
+  padding: .5rem;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-xs);
 }
 .form-step-item {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: .55rem;
-  font-size: .84rem;
+  padding: .5rem .85rem;
+  border-radius: var(--radius-md);
+  font-size: .83rem;
   font-weight: 700;
   color: var(--muted);
+  text-decoration: none;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+.form-step-item:hover {
+  color: var(--navy);
+  background: rgba(255, 255, 255, .6);
 }
 .form-step-item.is-active {
+  background: var(--card);
+  color: var(--blue);
+  box-shadow: var(--shadow-xs);
+}
+.form-step-item.is-done {
+  color: var(--green-dark);
+}
+.form-step-item.is-done.is-active {
   color: var(--blue);
 }
 .form-step-dot {
@@ -2311,12 +2341,14 @@ tbody tr:hover { background: #f8fafc; }
   place-items: center;
   width: 26px;
   height: 26px;
+  flex-shrink: 0;
   border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
+  background: var(--card);
+  border: 1.5px solid var(--line-strong);
   color: var(--ink-secondary);
-  font-size: .78rem;
+  font-size: .76rem;
   font-weight: 800;
+  transition: all var(--transition-fast);
 }
 .form-step-item.is-active .form-step-dot {
   background: var(--blue);
@@ -2324,11 +2356,26 @@ tbody tr:hover { background: #f8fafc; }
   color: #fff;
   box-shadow: 0 0 0 3px var(--blue-soft);
 }
+.form-step-item.is-done .form-step-dot {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--green-soft);
+}
 .form-step-sep {
   flex: 1;
+  min-width: 12px;
   height: 2px;
-  background: var(--line);
-  margin: 0 .5rem;
+  border-radius: 2px;
+  background: var(--line-strong);
+  margin: 0 .15rem;
+  transition: background-color var(--transition-fast);
+}
+.form-step-sep.is-done {
+  background: var(--green);
+}
+.form-section {
+  scroll-margin-top: 90px;
 }
 
 /* ---- Quick Action Condition Chips ---- */
@@ -2400,6 +2447,14 @@ tbody tr:hover { background: #f8fafc; }
 [data-theme="dark"] .form-step-bar {
   background: #111a2e;
   border-color: #223456;
+}
+[data-theme="dark"] .form-step-item:hover {
+  background: rgba(255, 255, 255, .06);
+  color: #f8fafc;
+}
+[data-theme="dark"] .form-step-item.is-active {
+  background: #1a2a4a;
+  color: #60a5fa;
 }
 [data-theme="dark"] .form-step-dot {
   background: #15223c;

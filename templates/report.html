@@ -9,24 +9,24 @@
 
 <div class="form-layout">
 <form method="post" class="card form form-card" id="incident-form" enctype="multipart/form-data">
-  <div class="form-step-bar" aria-hidden="true">
-    <div class="form-step-item is-active">
-      <span class="form-step-dot">1</span>
-      <span>{{ tr("Reporter") }}</span>
-    </div>
-    <div class="form-step-sep"></div>
-    <div class="form-step-item is-active">
-      <span class="form-step-dot">2</span>
-      <span>{{ tr("Incident") }}</span>
-    </div>
-    <div class="form-step-sep"></div>
-    <div class="form-step-item is-active">
-      <span class="form-step-dot">3</span>
-      <span>{{ tr("Location & Photo") }}</span>
-    </div>
-  </div>
+  <nav class="form-step-bar" aria-label="{{ tr('Report steps') }}">
+    <a class="form-step-item is-active" href="#step-reporter" data-step="1">
+      <span class="form-step-dot" data-num="1">1</span>
+      <span class="form-step-label">{{ tr("Reporter") }}</span>
+    </a>
+    <div class="form-step-sep" data-sep="1"></div>
+    <a class="form-step-item" href="#step-incident" data-step="2">
+      <span class="form-step-dot" data-num="2">2</span>
+      <span class="form-step-label">{{ tr("Incident") }}</span>
+    </a>
+    <div class="form-step-sep" data-sep="2"></div>
+    <a class="form-step-item" href="#step-location" data-step="3">
+      <span class="form-step-dot" data-num="3">3</span>
+      <span class="form-step-label">{{ tr("Location & Photo") }}</span>
+    </a>
+  </nav>
 
-  <fieldset class="form-section">
+  <fieldset class="form-section" id="step-reporter" data-step="1">
     <legend><span>01</span> {{ tr("Your details") }}</legend>
     <div class="form-grid">
       <label>{{ tr("Your name *") }}
@@ -38,7 +38,7 @@
     </div>
   </fieldset>
 
-  <fieldset class="form-section">
+  <fieldset class="form-section" id="step-incident" data-step="2">
     <legend><span>02</span> {{ tr("Incident details") }}</legend>
     <div class="form-grid">
       <label>{{ tr("Type of incident *") }}
@@ -62,7 +62,7 @@
     </div>
   </fieldset>
 
-  <fieldset class="form-section">
+  <fieldset class="form-section" id="step-location" data-step="3">
     <legend><span>03</span> {{ tr("Location and photo") }}</legend>
     <label>{{ tr("Attach a photo (optional, up to 5 MB)") }}
       <div class="file-dropzone">
@@ -251,8 +251,70 @@ if (photoInput && photoPreviewWrap) {
       photoInput.value = '';
       photoPreviewWrap.style.display = 'none';
       photoPreviewImg.src = '';
+      updateStepProgress();
     });
   }
 }
+
+// Interactive step progress bar
+const stepItems = document.querySelectorAll('.form-step-bar .form-step-item');
+const stepSeps = document.querySelectorAll('.form-step-bar .form-step-sep');
+let activeStep = 1;
+
+function updateStepProgress() {
+  const nameVal = (reportForm.elements.namedItem('reporter_name')?.value || '').trim();
+  const contactVal = (reportForm.elements.namedItem('contact')?.value || '').trim();
+  const typeVal = (reportForm.elements.namedItem('incident_type')?.value || '').trim();
+  const latVal = (document.getElementById('latitude')?.value || '').trim();
+  const hasPhoto = !!(photoInput && photoInput.files && photoInput.files.length > 0);
+
+  const doneMap = {
+    1: !!(nameVal && contactVal),
+    2: !!typeVal,
+    3: !!(latVal || hasPhoto)
+  };
+
+  stepItems.forEach(item => {
+    const step = Number(item.dataset.step);
+    const dot = item.querySelector('.form-step-dot');
+    const isDone = doneMap[step];
+    item.classList.toggle('is-done', isDone);
+    item.classList.toggle('is-active', step === activeStep);
+    if (dot) {
+      dot.textContent = isDone ? '✓' : dot.dataset.num;
+    }
+  });
+
+  stepSeps.forEach(sep => {
+    const step = Number(sep.dataset.sep);
+    sep.classList.toggle('is-done', !!doneMap[step]);
+  });
+}
+
+document.querySelectorAll('fieldset[data-step]').forEach(fs => {
+  fs.addEventListener('focusin', () => {
+    activeStep = Number(fs.dataset.step);
+    updateStepProgress();
+  });
+});
+
+stepItems.forEach(item => {
+  item.addEventListener('click', (e) => {
+    const targetId = item.getAttribute('href');
+    const targetEl = targetId ? document.querySelector(targetId) : null;
+    if (targetEl) {
+      e.preventDefault();
+      activeStep = Number(item.dataset.step);
+      updateStepProgress();
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const firstInput = targetEl.querySelector('input:not([type="hidden"]), select, textarea');
+      if (firstInput) setTimeout(() => firstInput.focus({ preventScroll: true }), 250);
+    }
+  });
+});
+
+reportForm.addEventListener('input', updateStepProgress);
+reportForm.addEventListener('change', updateStepProgress);
+updateStepProgress();
 </script>
 {% endblock %}

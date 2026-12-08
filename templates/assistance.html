@@ -9,19 +9,19 @@
 
 <div class="form-layout">
 <form method="post" class="card form form-card">
-  <div class="form-step-bar" aria-hidden="true">
-    <div class="form-step-item is-active">
+  <nav class="form-step-bar" aria-label="{{ tr('Request steps') }}">
+    <a class="form-step-item is-active" href="#step-resident">
       <span class="form-step-dot">1</span>
-      <span>{{ tr("Resident Details") }}</span>
-    </div>
+      <span class="form-step-label">{{ tr("Resident Details") }}</span>
+    </a>
     <div class="form-step-sep"></div>
-    <div class="form-step-item is-active">
+    <a class="form-step-item" href="#step-assistance">
       <span class="form-step-dot">2</span>
-      <span>{{ tr("Assistance Request") }}</span>
-    </div>
-  </div>
+      <span class="form-step-label">{{ tr("Assistance Request") }}</span>
+    </a>
+  </nav>
 
-  <fieldset class="form-section">
+  <fieldset class="form-section" id="step-resident">
     <legend><span>01</span> {{ tr("Your details") }}</legend>
     <div class="form-grid">
       <label>{{ tr("Full name *") }}
@@ -41,7 +41,7 @@
     </div>
   </fieldset>
 
-  <fieldset class="form-section">
+  <fieldset class="form-section" id="step-assistance">
     <legend><span>02</span> {{ tr("Assistance details") }}</legend>
     <label>{{ tr("Type of assistance *") }}
       <select name="assistance_type" required>
