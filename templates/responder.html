@@ -86,10 +86,10 @@
         </div>
         
         <div class="actions" style="gap: .5rem;">
-          <button type="submit" name="status" value="Responding" class="btn btn-sm btn-outline" style="background: #fef3c7; border-color: #f59e0b; color: #92400e;">
+          <button type="submit" name="status" value="Responding" onclick="if(!this.form.responder_note.value.trim()) this.form.responder_note.value='En route (Papunta na)';" class="btn btn-sm btn-outline" style="background: #fef3c7; border-color: #f59e0b; color: #92400e;">
             🟡 {{ tr("Papunta na (En Route)") }}
           </button>
-          <button type="submit" name="status" value="Responding" class="btn btn-sm btn-outline" style="background: #fed7aa; border-color: #f97316; color: #9a3412;">
+          <button type="submit" name="status" value="Responding" onclick="if(!this.form.responder_note.value.trim()) this.form.responder_note.value='Arrived on scene (Nasa lugar na)';" class="btn btn-sm btn-outline" style="background: #fed7aa; border-color: #f97316; color: #9a3412;">
             🟠 {{ tr("Nasa Lugar na (On Scene)") }}
           </button>
           <button type="submit" name="status" value="Resolved" class="btn btn-sm btn-primary" style="background: #10b981; border-color: #10b981;">
@@ -175,7 +175,10 @@
         lastIncidentId = data.latest_incident_id;
         playResponderChime();
         if (alertBar) alertBar.style.display = 'inline-flex';
-        setTimeout(() => { window.location.reload(); }, 2000);
+        const isTyping = document.activeElement && document.activeElement.name === 'responder_note';
+        if (!isTyping) {
+          setTimeout(() => { window.location.reload(); }, 2000);
+        }
       }
     } catch (e) {}
   }

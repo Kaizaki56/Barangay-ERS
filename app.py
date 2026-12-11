@@ -1137,11 +1137,12 @@ def incident_photo(ref_code):
             (ref_code.upper(),),
         ).fetchone()
         if photo_row:
-            if photo_row.get("cloudinary_url"):
-                return redirect(photo_row["cloudinary_url"])
-            if photo_row.get("photo_data"):
-                raw_bytes = bytes(photo_row["photo_data"])
-                mime = photo_row.get("mime_type") or "image/jpeg"
+            photo_dict = dict(photo_row)
+            if photo_dict.get("cloudinary_url"):
+                return redirect(photo_dict["cloudinary_url"])
+            if photo_dict.get("photo_data"):
+                raw_bytes = bytes(photo_dict["photo_data"])
+                mime = photo_dict.get("mime_type") or "image/jpeg"
                 return Response(
                     raw_bytes,
                     mimetype=mime,
@@ -1155,10 +1156,12 @@ def incident_photo(ref_code):
         "SELECT image_filename FROM incidents WHERE ref_code = ?",
         (ref_code.upper(),),
     ).fetchone()
-    if row and row.get("image_filename"):
-        file_path = os.path.join(UPLOAD_DIR, row["image_filename"])
-        if os.path.exists(file_path):
-            return send_from_directory(UPLOAD_DIR, row["image_filename"])
+    if row:
+        row_dict = dict(row)
+        if row_dict.get("image_filename"):
+            file_path = os.path.join(UPLOAD_DIR, row_dict["image_filename"])
+            if os.path.exists(file_path):
+                return send_from_directory(UPLOAD_DIR, row_dict["image_filename"])
 
     abort(404)
 
@@ -1311,15 +1314,26 @@ def api_dashboard_live():
                FROM incidents ORDER BY id DESC LIMIT 6"""
         ).fetchall()
     ]
-    map_incidents = [
-        dict(r) for r in db.execute(
-            """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
-                      priority, status, reporter_name, contact, created_at
-               FROM incidents
-               WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND status NOT IN ('Resolved', 'Closed')
-               ORDER BY id DESC LIMIT 60"""
-        ).fetchall()
-    ]
+    map_incidents = []
+    for r in db.execute(
+        """SELECT id, ref_code, incident_type, purok, address, latitude, longitude,
+                  priority, status, reporter_name, contact, created_at
+           FROM incidents
+           WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND status NOT IN ('Resolved', 'Closed')
+           ORDER BY id DESC LIMIT 60"""
+    ).fetchall():
+        item = dict(r)
+        for coord in ("latitude", "longitude"):
+            if item.get(coord) is not None:
+                try:
+                    item[coord] = float(item[coord])
+                except (ValueError, TypeError):
+                    item[coord] = None
+        if item.get("created_at") and hasattr(item["created_at"], "strftime"):
+            item["created_at"] = item["created_at"].strftime("%Y-%m-%d %H:%M:%S")
+        elif item.get("created_at"):
+            item["created_at"] = str(item["created_at"])
+        map_incidents.append(item)
     return jsonify({
         "latest_incident_id": latest_id,
         "open_incidents": open_incidents,
@@ -1350,16 +1364,17 @@ def api_track_live(ref_code):
         (kind, record["id"]),
     ).fetchall()
     
+    rec = dict(record)
     return jsonify({
         "found": True,
         "kind": kind,
-        "ref_code": record["ref_code"],
-        "status": record["status"],
-        "priority": record.get("priority", "Medium") if kind == "incident" else None,
-        "admin_notes": record.get("admin_notes", ""),
-        "assigned_to": record.get("assigned_to", "") if kind == "incident" else None,
-        "updated_at": record["updated_at"],
-        "created_at": record["created_at"],
+        "ref_code": rec["ref_code"],
+        "status": rec["status"],
+        "priority": rec.get("priority", "Medium") if kind == "incident" else None,
+        "admin_notes": rec.get("admin_notes") or "",
+        "assigned_to": rec.get("assigned_to") or "" if kind == "incident" else None,
+        "updated_at": rec["updated_at"],
+        "created_at": rec["created_at"],
         "history": [dict(h) for h in history]
     })
 

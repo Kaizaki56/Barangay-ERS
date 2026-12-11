@@ -84,9 +84,6 @@
   </div>
   <a id="live-alert-link" href="#" class="btn btn-sm btn-danger" style="background: #e11d48; border-color: #e11d48;">{{ tr("View Incident") }}</a>
 </div>
-    <span id="audio-btn-label">{{ tr("Audio Alert: ON") }}</span>
-  </button>
-</div>
 
 <section class="card" style="margin-top: 1.5rem;">
   <div class="card-heading">
@@ -94,7 +91,7 @@
       <p class="eyebrow">{{ tr("GEOSPATIAL DISPATCH") }}</p>
       <h2>{{ tr("Live incident map") }}</h2>
     </div>
-    <span class="badge badge-large badge-neutral">{{ map_incidents|length }} {{ tr("Geolocated active incidents") }}</span>
+    <span class="badge badge-large badge-neutral"><span id="map-incident-count">{{ map_incidents|length }}</span>&nbsp;{{ tr("Geolocated active incidents") }}</span>
   </div>
 
   <div id="dispatch-map" class="dispatch-map" style="position:relative;"></div>
@@ -392,46 +389,62 @@
     'Low':      '#10b981'
   };
 
-  // --- Incident markers ---
+  // --- Incident markers (live-updatable layer group) ---
+  const incidentLayer = L.layerGroup().addTo(map);
   const bounds = [];
-  mapIncidents.forEach(inc => {
-    if (!inc.latitude || !inc.longitude) return;
-    const lat = parseFloat(inc.latitude);
-    const lon = parseFloat(inc.longitude);
-    if (isNaN(lat) || isNaN(lon)) return;
 
-    const color = colorMap[inc.priority] || '#3b82f6';
-    const marker = L.circleMarker([lat, lon], {
-      radius: 10,
-      fillColor: color,
-      color: '#ffffff',
-      weight: 2.5,
-      opacity: 1,
-      fillOpacity: 0.95
-    }).addTo(map);
+  function escapeMapHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
 
-    const safeRef  = String(inc.ref_code      || '');
-    const safeType = String(inc.incident_type || '');
-    const safePrio = String(inc.priority       || '');
-    const safeLoc  = String(inc.address || inc.purok || '');
+  function renderIncidentMarkers(incidents, collectBounds) {
+    incidentLayer.clearLayers();
+    (incidents || []).forEach(inc => {
+      if (!inc.latitude || !inc.longitude) return;
+      const lat = parseFloat(inc.latitude);
+      const lon = parseFloat(inc.longitude);
+      if (isNaN(lat) || isNaN(lon)) return;
 
-    marker.bindPopup(`
-      <div style="min-width:170px;font-size:13px;line-height:1.5;">
-        <strong style="font-size:14px;">${safeRef}</strong>
-        <div style="margin:3px 0;">
-          <strong>${safeType}</strong> &middot;
-          <span style="color:${color};font-weight:700;">${safePrio}</span>
+      const color = colorMap[inc.priority] || '#3b82f6';
+      const marker = L.circleMarker([lat, lon], {
+        radius: 10,
+        fillColor: color,
+        color: '#ffffff',
+        weight: 2.5,
+        opacity: 1,
+        fillOpacity: 0.95
+      }).addTo(incidentLayer);
+
+      const safeRef  = escapeMapHtml(inc.ref_code);
+      const safeType = escapeMapHtml(inc.incident_type);
+      const safePrio = escapeMapHtml(inc.priority);
+      const safeLoc  = escapeMapHtml(inc.address || inc.purok || '');
+
+      marker.bindPopup(`
+        <div style="min-width:170px;font-size:13px;line-height:1.5;">
+          <strong style="font-size:14px;">${safeRef}</strong>
+          <div style="margin:3px 0;">
+            <strong>${safeType}</strong> &middot;
+            <span style="color:${color};font-weight:700;">${safePrio}</span>
+          </div>
+          <div style="font-size:12px;margin-bottom:8px;opacity:.8;">${safeLoc}</div>
+          <a href="/admin/incidents/${inc.id}"
+             style="display:inline-block;padding:4px 10px;background:#0f172a;color:#fff;
+                    text-decoration:none;border-radius:6px;font-size:11px;font-weight:700;">
+            Open Details &rarr;
+          </a>
         </div>
-        <div style="font-size:12px;margin-bottom:8px;opacity:.8;">${safeLoc}</div>
-        <a href="/admin/incidents/${inc.id}"
-           style="display:inline-block;padding:4px 10px;background:#0f172a;color:#fff;
-                  text-decoration:none;border-radius:6px;font-size:11px;font-weight:700;">
-          Open Details &rarr;
-        </a>
-      </div>
-    `);
-    bounds.push([lat, lon]);
-  });
+      `);
+      if (collectBounds) bounds.push([lat, lon]);
+    });
+  }
+
+  renderIncidentMarkers(mapIncidents, true);
+  window.updateDispatchMap = function(incidents) {
+    renderIncidentMarkers(incidents, false);
+    const countEl = document.getElementById('map-incident-count');
+    if (countEl) countEl.textContent = (incidents || []).length;
+  };
 
   // Fit to incident bounds if multiple incidents exist (and no geolocation yet)
   let geolocationDone = false;
@@ -621,9 +634,18 @@ let playEmergencySiren = function() {};
   const toastLink = document.getElementById('live-alert-link');
   const tbody = document.getElementById('recent-incidents-tbody');
 
-  // Request browser notification permission so staff gets alerted even when in another window/tab
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // Request notification permission on first user interaction (safe on mobile Safari/Chrome)
   if ("Notification" in window && Notification.permission === "default") {
-    Notification.requestPermission();
+    const audioBtnEl = document.getElementById('audio-alert-btn');
+    if (audioBtnEl) {
+      audioBtnEl.addEventListener('click', () => {
+        try { Notification.requestPermission(); } catch (e) {}
+      }, { once: true });
+    }
   }
 
   async function checkLiveUpdates() {
@@ -643,21 +665,29 @@ let playEmergencySiren = function() {};
       if (pendingEl) pendingEl.textContent = data.pending_assist;
       if (totalAssistEl) totalAssistEl.textContent = data.total_assist;
 
+      // Sync Live Incident Map markers in real time
+      if (typeof window.updateDispatchMap === 'function' && Array.isArray(data.map_incidents)) {
+        window.updateDispatchMap(data.map_incidents);
+      }
+
       // Detect new incoming incident from phone/app
-      if (data.latest_incident_id > lastKnownIncidentId) {
+      const isNewIncident = data.latest_incident_id > lastKnownIncidentId;
+      if (isNewIncident && data.recent && data.recent.length > 0) {
         const newInc = data.recent[0];
         lastKnownIncidentId = data.latest_incident_id;
 
         // 1. Play loud siren alert
         playEmergencySiren();
 
-        // 2. Desktop Web Push Notification
-        if ("Notification" in window && Notification.permission === "granted") {
-          new Notification("🚨 NEW EMERGENCY REPORT", {
-            body: `${newInc.incident_type} reported in ${newInc.purok || ''} (${newInc.ref_code})`,
-            icon: "/static/icons/app-192.png"
-          });
-        }
+        // 2. Desktop/PWA Notification
+        try {
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("🚨 NEW EMERGENCY REPORT", {
+              body: `${newInc.incident_type} reported in ${newInc.purok || ''} (${newInc.ref_code})`,
+              icon: "/static/icons/app-192.png"
+            });
+          }
+        } catch (e) {}
 
         // 3. Dropdown Banner Toast
         if (toast && toastText && toastLink) {
@@ -665,23 +695,20 @@ let playEmergencySiren = function() {};
           toastLink.href = `/admin/incidents/${newInc.id}`;
           toast.style.display = 'flex';
         }
+      }
 
-        // 4. Prepend to Recent Incidents Table
-        if (tbody) {
-          const emptyRow = tbody.querySelector('.empty-state');
-          if (emptyRow && emptyRow.parentElement) {
-            emptyRow.parentElement.remove();
-          }
-          const tr = document.createElement('tr');
-          tr.style.background = 'rgba(225, 29, 72, .12)';
-          tr.style.transition = 'background 2s ease';
-          tr.innerHTML = `
-            <td><a class="table-link" href="/admin/incidents/${newInc.id}"><strong style="color: #e11d48;">${newInc.ref_code} 🚨</strong></a></td>
-            <td><strong>${newInc.incident_type}</strong></td>
-            <td><span class="badge s-${(newInc.status || 'reported').toLowerCase()}">${newInc.status || 'Reported'}</span></td>
-          `;
-          tbody.insertBefore(tr, tbody.firstChild);
-          setTimeout(() => { tr.style.background = 'transparent'; }, 4000);
+      // Keep Recent Incidents Table synced with latest statuses (from web or mobile responder)
+      if (tbody && Array.isArray(data.recent)) {
+        if (data.recent.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="3" class="empty-state">No incidents yet.</td></tr>';
+        } else {
+          tbody.innerHTML = data.recent.slice(0, 5).map((inc, idx) => `
+            <tr style="${isNewIncident && idx === 0 ? 'background: rgba(225, 29, 72, .12); transition: background 2s ease;' : ''}">
+              <td><a class="table-link" href="/admin/incidents/${inc.id}"><strong>${escapeHtml(inc.ref_code)}${isNewIncident && idx === 0 ? ' 🚨' : ''}</strong></a></td>
+              <td>${escapeHtml(inc.incident_type)}</td>
+              <td><span class="badge s-${escapeHtml((inc.status || 'reported').toLowerCase())}">${escapeHtml(inc.status || 'Reported')}</span></td>
+            </tr>
+          `).join('');
         }
       }
     } catch (e) {

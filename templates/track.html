@@ -223,6 +223,10 @@ function addChipText(btn) {
   const notesContainer = document.getElementById('staff-note-container');
   const timelineList = document.getElementById('status-timeline-list');
 
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
   function updateStepper(st, k) {
     const s = st.toLowerCase();
     const steps = document.querySelectorAll('#track-stepper .stepper-step');
@@ -236,7 +240,8 @@ function addChipText(btn) {
         if (s === 'closed' || (curIdx !== -1 && idx < curIdx)) {
           step.classList.add('is-done');
         } else if (idx === curIdx) {
-          step.classList.add(idx === order.length - 1 ? 'is-done' : '', 'is-active');
+          if (idx === order.length - 1) step.classList.add('is-done');
+          step.classList.add('is-active');
         }
       });
     } else {
@@ -247,7 +252,8 @@ function addChipText(btn) {
         if (curIdx !== -1 && idx < curIdx) {
           step.classList.add('is-done');
         } else if (idx === curIdx) {
-          step.classList.add(idx === order.length - 1 ? 'is-done' : '', 'is-active');
+          if (idx === order.length - 1) step.classList.add('is-done');
+          step.classList.add('is-active');
         }
       });
     }
@@ -291,7 +297,7 @@ function addChipText(btn) {
 
         // 4. Show live alert banner
         if (alertBox && alertText) {
-          alertText.innerHTML = `✓ <strong>Status Updated:</strong> Barangay responders are now <u>${data.status}</u>!`;
+          alertText.innerHTML = `✓ <strong>Status Updated:</strong> Barangay responders are now <u>${escapeHtml(data.status)}</u>!`;
           alertBox.style.display = 'block';
         }
       }
@@ -308,7 +314,7 @@ function addChipText(btn) {
           notesContainer.innerHTML = data.admin_notes ? `
             <div class="staff-note">
               <strong>Note from the barangay</strong>
-              <p>${data.admin_notes}</p>
+              <p>${escapeHtml(data.admin_notes)}</p>
             </div>
           ` : '';
         }
@@ -324,9 +330,9 @@ function addChipText(btn) {
             <li class="${idx === data.history.length - 1 ? 'is-current' : ''}">
               <span class="timeline-marker" aria-hidden="true"></span>
               <div class="timeline-entry ${item.status === 'Resident Update' ? 'resident-update' : ''}">
-                <strong>${item.status}</strong>
-                <time datetime="${item.changed_at.replace(' ', 'T')}">${item.changed_at}</time>
-                ${item.note ? `<p>${item.note}</p>` : ''}
+                <strong>${escapeHtml(item.status)}</strong>
+                <time datetime="${escapeHtml((item.changed_at || '').replace(' ', 'T'))}">${escapeHtml(item.changed_at)}</time>
+                ${item.note ? `<p>${escapeHtml(item.note)}</p>` : ''}
               </div>
             </li>
           `).join('');

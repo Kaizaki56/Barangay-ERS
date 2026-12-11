@@ -1,4 +1,4 @@
-const CACHE_NAME = "barangay-ers-v3";
+const CACHE_NAME = "barangay-ers-v4";
 const APP_PAGES = ["/", "/report", "/assistance"];
 const APP_ASSETS = [
   "/static/style.css",
@@ -42,6 +42,19 @@ self.addEventListener("fetch", event => {
         const cached = await caches.match(request, { ignoreSearch: true });
         return cached || caches.match("/");
       })
+    );
+    return;
+  }
+
+  if (url.pathname === "/static/style.css") {
+    event.respondWith(
+      fetch(request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(request))
     );
     return;
   }
