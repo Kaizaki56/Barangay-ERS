@@ -113,20 +113,9 @@
       <span class="map-legend-dot" style="background: #10b981;"></span>
       {{ tr("Low priority") }}
     </span>
-    <span class="map-legend-item">
-      <span class="map-legend-dot" style="background: #2563eb; border: 2px solid #fff; box-shadow: 0 0 0 2px #2563eb;"></span>
-      {{ tr("My location") }}
-    </span>
     <span style="margin-left: auto; font-size: .75rem; color: var(--muted);">
       {{ tr("Click marker to inspect and respond") }}
     </span>
-  </div>
-  <div style="margin-top: .6rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap;">
-    <button id="locate-me-btn" class="btn btn-outline btn-sm" type="button" style="display:flex;align-items:center;gap:.4rem;">
-      <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
-      {{ tr("Center on my location") }}
-    </button>
-    <span id="locate-status" style="font-size:.8rem; color: var(--muted);"></span>
   </div>
 </section>
 
@@ -389,9 +378,7 @@
     'Low':      '#10b981'
   };
 
-  // Dedicated panes so incident markers are ALWAYS above staff location & accuracy circle
-  map.createPane('staffPane');
-  map.getPane('staffPane').style.zIndex = 550;
+  // Dedicated pane for incident markers
   map.createPane('incidentPane');
   map.getPane('incidentPane').style.zIndex = 650;
 
@@ -454,115 +441,10 @@
     if (countEl) countEl.textContent = (incidents || []).length;
   };
 
-  // Fit to incident bounds if multiple incidents exist (and no geolocation yet)
-  let geolocationDone = false;
+  // Fit to incident bounds if multiple incidents exist
   if (bounds.length > 1) {
     map.fitBounds(bounds, { padding: [40, 40] });
   }
-
-  // --- Geolocation: "My Location" marker ---
-  let myLocationMarker = null;
-  let myAccuracyCircle  = null;
-
-  function createMyLocationMarker(lat, lon, accuracy) {
-    // Remove old markers
-    if (myLocationMarker)  map.removeLayer(myLocationMarker);
-    if (myAccuracyCircle)  map.removeLayer(myAccuracyCircle);
-
-    // Accuracy circle (non-interactive so it never blocks taps on incident markers inside it)
-    myAccuracyCircle = L.circle([lat, lon], {
-      radius: accuracy,
-      color: '#2563eb',
-      fillColor: '#3b82f6',
-      fillOpacity: 0.1,
-      weight: 1,
-      interactive: false
-    }).addTo(map);
-
-    // Pulsing blue dot placed BELOW incident markers (staffPane zIndex 550 < incidentPane 650)
-    const icon = L.divIcon({
-      className: '',
-      html: `<div style="
-        width:16px;height:16px;
-        background:#2563eb;
-        border:3px solid #fff;
-        border-radius:50%;
-        box-shadow:0 0 0 3px rgba(37,99,235,.35), 0 2px 6px rgba(0,0,0,.3);
-        animation:pulse-loc 1.8s infinite;
-      "></div>`,
-      iconSize: [16, 16],
-      iconAnchor: [8, 8]
-    });
-
-    myLocationMarker = L.marker([lat, lon], { icon, pane: 'staffPane', zIndexOffset: -500 })
-      .addTo(map)
-      .bindPopup(`
-        <div style="font-size:13px;text-align:center;padding:4px 8px;">
-          <strong>📍 Your Location</strong><br>
-          <span style="font-size:11px;opacity:.75;">
-            ${lat.toFixed(6)}, ${lon.toFixed(6)}<br>
-            Accuracy: ±${Math.round(accuracy)}m
-          </span>
-        </div>
-      `);
-  }
-
-  function locateMe(panTo) {
-    const statusEl = document.getElementById('locate-status');
-    const btn      = document.getElementById('locate-me-btn');
-    if (!navigator.geolocation) {
-      if (statusEl) statusEl.textContent = '⚠️ Geolocation not supported by this browser.';
-      return;
-    }
-    if (statusEl) statusEl.textContent = '⏳ Getting your location…';
-    if (btn) btn.disabled = true;
-
-    navigator.geolocation.getCurrentPosition(
-      function(pos) {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        const acc = pos.coords.accuracy;
-
-        createMyLocationMarker(lat, lon, acc);
-
-        if (!geolocationDone || panTo) {
-          map.setView([lat, lon], 16, { animate: true });
-          geolocationDone = true;
-        }
-
-        if (statusEl) statusEl.textContent = `📍 Located — ±${Math.round(acc)}m accuracy`;
-        if (btn) { btn.disabled = false; }
-      },
-      function(err) {
-        const msgs = {
-          1: '🚫 Location access denied. Please allow location in browser settings.',
-          2: '📡 Location unavailable. Try again.',
-          3: '⏱️ Location request timed out. Try again.'
-        };
-        if (statusEl) statusEl.textContent = msgs[err.code] || '❌ Could not get location.';
-        if (btn) btn.disabled = false;
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
-    );
-  }
-
-  // Auto-locate on load
-  locateMe(true);
-
-  // "Center on my location" button
-  const locateBtn = document.getElementById('locate-me-btn');
-  if (locateBtn) locateBtn.addEventListener('click', () => locateMe(true));
-
-  // Inject CSS pulse animation
-  const style = document.createElement('style');
-  style.textContent = `
-    @keyframes pulse-loc {
-      0%   { box-shadow: 0 0 0 3px rgba(37,99,235,.35), 0 2px 6px rgba(0,0,0,.3); }
-      50%  { box-shadow: 0 0 0 8px rgba(37,99,235,.12), 0 2px 6px rgba(0,0,0,.3); }
-      100% { box-shadow: 0 0 0 3px rgba(37,99,235,.35), 0 2px 6px rgba(0,0,0,.3); }
-    }
-  `;
-  document.head.appendChild(style);
 
 })();
 
