@@ -69,7 +69,7 @@ def is_postgres():
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me")
 app.config["JSON_SORT_KEYS"] = False
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 15 * 1024 * 1024
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 # ---- Configuration you can edit ------------------------------------------
@@ -718,21 +718,23 @@ def report():
         photo_mime = None
         cloudinary_url = None
         if photo and photo.filename:
-            extension = os.path.splitext(secure_filename(photo.filename))[1].lower()
-            header = photo.stream.read(12)
+            header = photo.stream.read(16)
             photo.stream.seek(0)
-            valid_signatures = {
-                ".jpg": header.startswith(b"\xff\xd8\xff"),
-                ".jpeg": header.startswith(b"\xff\xd8\xff"),
-                ".png": header.startswith(b"\x89PNG\r\n\x1a\n"),
-                ".webp": header.startswith(b"RIFF") and header[8:12] == b"WEBP",
-            }
-            if not valid_signatures.get(extension, False):
-                flash("Attach a valid JPG, PNG, or WebP image (maximum 5 MB).", "danger")
+            detected_ext = None
+            detected_mime = None
+            if header.startswith(b"\xff\xd8\xff"):
+                detected_ext, detected_mime = ".jpg", "image/jpeg"
+            elif header.startswith(b"\x89PNG\r\n\x1a\n"):
+                detected_ext, detected_mime = ".png", "image/png"
+            elif header.startswith(b"RIFF") and header[8:12] == b"WEBP":
+                detected_ext, detected_mime = ".webp", "image/webp"
+
+            if not detected_ext:
+                flash("Attach a valid JPG, PNG, or WebP image (maximum 15 MB).", "danger")
                 return render_template("report.html", puroks=PUROKS, types=INCIDENT_TYPES, form=f)
             photo_bytes = photo.read()
-            photo_mime = photo.mimetype or "image/jpeg"
-            photo_filename = f"{secrets.token_hex(16)}{extension}"
+            photo_mime = detected_mime
+            photo_filename = f"{secrets.token_hex(16)}{detected_ext}"
 
             if CLOUDINARY_URL and CLOUDINARY_AVAILABLE:
                 try:

@@ -389,6 +389,12 @@
     'Low':      '#10b981'
   };
 
+  // Dedicated panes so incident markers are ALWAYS above staff location & accuracy circle
+  map.createPane('staffPane');
+  map.getPane('staffPane').style.zIndex = 550;
+  map.createPane('incidentPane');
+  map.getPane('incidentPane').style.zIndex = 650;
+
   // --- Incident markers (live-updatable layer group) ---
   const incidentLayer = L.layerGroup().addTo(map);
   const bounds = [];
@@ -407,13 +413,15 @@
 
       const color = colorMap[inc.priority] || '#3b82f6';
       const marker = L.circleMarker([lat, lon], {
-        radius: 10,
+        pane: 'incidentPane',
+        radius: 11,
         fillColor: color,
         color: '#ffffff',
         weight: 2.5,
         opacity: 1,
-        fillOpacity: 0.95
+        fillOpacity: 0.96
       }).addTo(incidentLayer);
+      marker.bringToFront();
 
       const safeRef  = escapeMapHtml(inc.ref_code);
       const safeType = escapeMapHtml(inc.incident_type);
@@ -461,16 +469,17 @@
     if (myLocationMarker)  map.removeLayer(myLocationMarker);
     if (myAccuracyCircle)  map.removeLayer(myAccuracyCircle);
 
-    // Accuracy circle
+    // Accuracy circle (non-interactive so it never blocks taps on incident markers inside it)
     myAccuracyCircle = L.circle([lat, lon], {
       radius: accuracy,
       color: '#2563eb',
       fillColor: '#3b82f6',
       fillOpacity: 0.1,
-      weight: 1
+      weight: 1,
+      interactive: false
     }).addTo(map);
 
-    // Pulsing blue dot using a DivIcon
+    // Pulsing blue dot placed BELOW incident markers (staffPane zIndex 550 < incidentPane 650)
     const icon = L.divIcon({
       className: '',
       html: `<div style="
@@ -485,7 +494,7 @@
       iconAnchor: [8, 8]
     });
 
-    myLocationMarker = L.marker([lat, lon], { icon, zIndexOffset: 1000 })
+    myLocationMarker = L.marker([lat, lon], { icon, pane: 'staffPane', zIndexOffset: -500 })
       .addTo(map)
       .bindPopup(`
         <div style="font-size:13px;text-align:center;padding:4px 8px;">

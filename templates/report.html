@@ -64,15 +64,15 @@
 
   <fieldset class="form-section" id="step-location" data-step="3">
     <legend><span>03</span> {{ tr("Location and photo") }}</legend>
-    <label>{{ tr("Attach a photo (optional, up to 5 MB)") }}
+    <label>{{ tr("Attach a photo (optional)") }}
       <div class="file-dropzone">
-        <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+        <input name="photo" id="photo-input" type="file" accept="image/*" aria-label="{{ tr('Take a photo or choose an image') }}">
         <div class="dropzone-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         </div>
         <div class="dropzone-text">
           <strong>{{ tr("Take a photo or choose an image") }}</strong>
-          <small>{{ tr("JPG, PNG, or WebP up to 5 MB") }}</small>
+          <small>{{ tr("JPG, PNG, or WebP — large phone photos are auto-resized") }}</small>
         </div>
       </div>
     </label>
@@ -225,31 +225,89 @@ document.getElementById('clear-draft').addEventListener('click', () => {
   draftStatus.textContent = reportMessages.draftCleared;
 });
 
-// Photo preview handler
-const photoInput = document.querySelector('input[name="photo"]');
+// Photo preview + automatic compression handler for mobile photos
+const photoInput = document.getElementById('photo-input') || document.querySelector('input[name="photo"]');
 const photoPreviewWrap = document.getElementById('photo-preview-wrap');
 const photoPreviewImg = document.getElementById('photo-preview-img');
 const photoPreviewName = document.getElementById('photo-preview-name');
 const photoPreviewSize = document.getElementById('photo-preview-size');
 const removePhotoBtn = document.getElementById('remove-photo-btn');
 
+function compressImageFile(file) {
+  return new Promise(resolve => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const maxDim = 1600;
+      let w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+        else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { resolve(file); return; }
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob(blob => {
+        if (!blob) { resolve(file); return; }
+        const baseName = (file.name || 'photo').replace(/\.[^.]+$/, '');
+        resolve(new File([blob], baseName + '.jpg', { type: 'image/jpeg' }));
+      }, 'image/jpeg', 0.82);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 if (photoInput && photoPreviewWrap) {
-  photoInput.addEventListener('change', () => {
+  photoInput.addEventListener('change', async () => {
     const file = photoInput.files && photoInput.files[0];
-    if (file && file.type.startsWith('image/')) {
-      photoPreviewImg.src = URL.createObjectURL(file);
-      photoPreviewName.textContent = file.name;
-      photoPreviewSize.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
-      photoPreviewWrap.style.display = 'flex';
-    } else {
+    if (!file) {
       photoPreviewWrap.style.display = 'none';
+      return;
     }
+    const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|jfif|bmp)$/i.test(file.name || '');
+    if (!isImage) {
+      photoPreviewWrap.style.display = 'none';
+      return;
+    }
+    let finalFile = file;
+    const needsConvert = !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 1.5 * 1024 * 1024;
+    if (needsConvert && typeof DataTransfer !== 'undefined') {
+      try {
+        finalFile = await compressImageFile(file);
+        const dt = new DataTransfer();
+        dt.items.add(finalFile);
+        photoInput.files = dt.files;
+      } catch (e) {
+        finalFile = file;
+      }
+    }
+    if (photoPreviewImg.dataset.objUrl) URL.revokeObjectURL(photoPreviewImg.dataset.objUrl);
+    const previewUrl = URL.createObjectURL(finalFile);
+    photoPreviewImg.dataset.objUrl = previewUrl;
+    photoPreviewImg.src = previewUrl;
+    photoPreviewName.textContent = finalFile.name;
+    photoPreviewSize.textContent = (finalFile.size / (1024 * 1024)).toFixed(2) + ' MB';
+    photoPreviewWrap.style.display = 'flex';
+    updateStepProgress();
   });
 
   if (removePhotoBtn) {
     removePhotoBtn.addEventListener('click', () => {
       photoInput.value = '';
       photoPreviewWrap.style.display = 'none';
+      if (photoPreviewImg.dataset.objUrl) {
+        URL.revokeObjectURL(photoPreviewImg.dataset.objUrl);
+        delete photoPreviewImg.dataset.objUrl;
+      }
       photoPreviewImg.src = '';
       updateStepProgress();
     });
